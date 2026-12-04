@@ -96,7 +96,7 @@ def meta_tags(page, name):
 # ------------------------------------------------------------------ one line
 
 def clean_doi(d):
-    d = urllib.parse.unquote(d).strip().rstrip(".,;)")
+    d = re.sub(r"\{\\_\}|\\_", "_", urllib.parse.unquote(d)).strip().rstrip(".,;)")   # \_ copied from a .bib
     d = re.sub(r"\.pdf$|/pdf$|/full$|/abstract$|/epdf$", "", d, flags=re.I)
     return d
 

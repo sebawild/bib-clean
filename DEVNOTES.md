@@ -114,6 +114,28 @@ keywords, abstract, archivePrefix, primaryClass, BibDesk fields, …). Misspelle
 escapes. Titles brace-protected by `bibtex_safe.protect` (only if the title has no braces).
 Field names lower-cased silently.
 
+**Underscores** (4 Dec 2026). `texutil.unescape_underscores` turns `\_`,
+`{\_}`, `\textunderscore` into `_`; `norm_doi`, `sources.doi_of_url` and
+`resolve.clean_doi` apply it, so lookups, duplicate signatures and the Add
+dialog see the real DOI. Before, an escaped DOI went to doi.org as is and
+every source came back empty, silently.
+
+How they are *written* is a setting of the collection, because no spelling
+suits every style (compiled with alphaurl + hyperref: with `\_` the link is
+right but `\path` prints the backslash; plain `_` is right in both; a style
+printing the DOI as bare text needs `\_`). `server._settle_underscores`:
+the user's switch from the sidecar (`underscores`), else the file's own
+consistent spelling, else config `underscores` (source `mixed` / `default`).
+`merge.underscore_mode(rows, mode)` re-spells the `doi` / `url` / `urlHidden`
+rows at the end of `analyze` and marks a re-spelled file value as *style*
+(`UNDERSCORE_WHY[mode]`); `usRows` in the UI is the same function, so the
+header switch works without new lookups. At export,
+`server._apply_underscores` re-spells those fields in *every* written entry
+by substitution inside the field (the rest of the text stays byte for byte),
+which is what "a setting of the file" means. Reviewed entries whose text
+only changed that way stay reviewed (`_remember_saved`). `bibclean.py add
+--to` follows the target file's majority spelling.
+
 **Citekeys.** All surnames (von part included) in CamelCase + year; ä→ae etc., other
 diacritics stripped. Collisions get a/b/c in file order. The UI shows renames; export
 writes a sed script for `\cite…{…}` (ambiguous old keys are left alone).

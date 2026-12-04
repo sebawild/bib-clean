@@ -59,6 +59,20 @@ check(B.protect("Lazy B-Trees and Nearly-Optimal Mergesorts") == "Lazy {B}-Trees
       "bibtex_safe.protect: hyphenated words part by part")
 
 # ---- house style, config ----------------------------------------------------
+_h0 = config.house()
+check(T.norm_doi(r"10.1007/3-540-36136-7\_20") == T.norm_doi(r"https://doi.org/10.1007/3-540-36136-7{\_}20") == "10.1007/3-540-36136-7_20"
+      and T.unescape_underscores(r"a\textunderscore{}b \textunderscore c") == "a_b _c",
+      "DOIs: \\_, {\\_} and \\textunderscore are read as _ (lookups, duplicates)")
+check(resolve.clean_doi(r"10.1007/978-3-540-24838-5\_14") == "10.1007/978-3-540-24838-5_14",
+      "Add: a DOI copied from a .bib with \\_ works")
+check(M._style_same_group("doi", r"{10.1/x\_y}", r"10.1/x\_y", None, [], _h0, "misc", []) == ("{10.1/x_y}", M.UNDERSCORE_WHY["plain"]),
+      "DOIs are written with a plain _ (alphaurl prints them verbatim)")
+_e = entries(r"@misc{u, title={Some page}, url={https://example.com/a\_b}}")[0]
+_rows = []
+_rows = M._cleanup(_e, {f.key: f for f in _e.fields}, _rows, "misc", _h0, [], {"notes": [], "questions": []})
+_u = [r for r in _rows if r["out"] == "url"]
+check(_u and _u[0]["prop"] == "{https://example.com/a_b}" and _u[0]["kind"] == "style", "URLs are written with a plain _")
+
 h = config.house(["example\\.org"])
 check(h.resolve("26th Annual European Symposium on Algorithms (ESA 2018)", "conf") == "conf/esa"
       and h.resolve("Algorithmica", "journal") == "journals/algorithmica", "house: venues resolve")
@@ -242,6 +256,39 @@ with tempfile.TemporaryDirectory() as d:
     inf = server.load(f.read_text(), "m.bib", str(f), str(f))
     check(inf["resumed"] is None and any("not continued" in n for n in inf["notes"]) and inf["entries"][1]["reviewed"],
           "memory: a review in progress is dropped when the file changed; reviewed entries stay")
+
+# ---- underscores in DOIs / URLs: a setting of the file ---------------------------
+with tempfile.TemporaryDirectory() as d:
+    d = pathlib.Path(d)
+    f = d / "u.bib"
+    UB = ("@article{a,\n  title = {A},\n  doi = {10.1007/x\\_1}\n}\n\n"
+          "@article{b,\n    title={B},  doi = \"10.1007/y\\_2\",\n    url = {https://ex.org/p\\_q}\n}\n")
+    f.write_text(UB)
+    inf = server.load(UB, "u.bib", str(f), str(f))
+    check(inf["underscores"]["mode"] == "escaped" and inf["underscores"]["source"] == "file",
+          "underscores: a file that writes \\_ throughout keeps \\_")
+    ex = server.export({"0": {"mode": "original"}, "1": {"mode": "original"}})
+    check(ex["bib"] == UB and ex["underscores"]["entries"] == 0, "underscores: ... and a save leaves it as it is")
+    server.set_underscores("plain")
+    ex = server.export({"0": {"mode": "original"}, "1": {"mode": "original"}})
+    check(ex["bib"] == UB.replace("\\_", "_") and ex["underscores"]["entries"] == 2,
+          "underscores: switched to _, every entry is re-spelled at the save, nothing else changes")
+    server.save(ex["bib"], ex["sed"])
+    inf = server.load(f.read_text(), "u.bib", str(f), str(f))
+    check(inf["underscores"]["mode"] == "plain" and inf["underscores"]["source"] == "chosen",
+          "underscores: the switch is remembered for the file")
+    mixed = "@misc{m, doi={10.1/a\\_b}}\n\n@misc{n, doi={10.1/c_d}}\n"
+    g = d / "m.bib"; g.write_text(mixed)
+    inf = server.load(mixed, "m.bib", str(g), str(g))
+    check(inf["underscores"]["source"] == "mixed" and inf["underscores"]["mode"] == "plain",
+          "underscores: a file that mixes both gets the config's default (plain)")
+rows = [dict(out="doi", orig="{10.1/a\\_b}", prop="{10.1/a_b}", kind="style", reason=M.UNDERSCORE_WHY["plain"]),
+        dict(out="url", orig="{https://x.org/a_b}", prop="{https://x.org/a_b}", kind="same", reason=""),
+        dict(out="doi", orig=None, prop="{10.1/n_m}", kind="added", reason="added from dblp")]
+M.underscore_mode(rows, "escaped")
+check([(r["prop"], r["kind"]) for r in rows] == [("{10.1/a\\_b}", "same"), ("{https://x.org/a\\_b}", "style"), ("{10.1/n\\_m}", "added")]
+      and rows[1]["reason"] == M.UNDERSCORE_WHY["escaped"] and rows[2]["reason"] == "added from dblp",
+      "underscores: rows follow the setting; only a re-spelled file value is a change")
 
 check(cli.free_key("Wild2018", {"wild2018"}) == "Wild2018b" and cli.free_key("Wild2018", set()) == "Wild2018",
       "cli add: colliding key gets the next free letter")

@@ -116,6 +116,9 @@ def cmd_add(argv):
     old = [c for c in P.parse(old_text) if isinstance(c, P.Entry)]
     taken = {e.key.lower() for e in old}
     sigs = {i: dedupe.signature(e) for i, e in enumerate(old)}
+    from .texutil import underscore_counts      # write DOIs / URLs the way the target file does
+    uc = underscore_counts([f.text for e in old for f in e.fields if f.key in M.UNDERSCORE_FIELDS])
+    us_mode = "escaped" if uc["escaped"] > uc["plain"] else "plain" if uc["plain"] else config.get("underscores")
     n_file, keys = len(old), {}
     out, failed = [], 0
     for st in resolve.stubs("\n".join(a.link)):
@@ -125,7 +128,7 @@ def cmd_add(argv):
             continue
         e = next(c for c in P.parse(st.text("NEW")) if isinstance(c, P.Entry))
         fill = not st.raw
-        res = M.analyze(e, house, fill=fill)
+        res = M.analyze(e, house, fill=fill, underscores=us_mode)
         prop = res["proposal"]
         tg = res["target"]
         if fill and not (tg.get("doi") or tg.get("uri") or tg.get("arxiv")):

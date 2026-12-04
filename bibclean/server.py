@@ -36,7 +36,7 @@ from . import config, dedupe, resolve, versions
 from . import merge as M
 from . import sources as S
 from . import texcheck as T
-from .texutil import citekey
+from .texutil import citekey, underscore_counts, underscores
 
 HERE = pathlib.Path(__file__).resolve().parent
 HOUSE = None                         # set by house(); reloadable from the UI
@@ -156,6 +156,7 @@ def load(text, name=None, path=None, out=None, exists=True):
         SESSION.update(name=name, path=path, out=out, disk=text if path and exists else None, loaded=True)
     _append(text, name or "pasted")
     SESSION["memory"] = _memory_for(path)
+    _settle_underscores()
     s = SESSION["memory"][1].get("session")
     if s and RESUME and s.get("source") == fp(text if exists else ""):
         for x in s.get("extras") or []:          # same order, so the entry numbers are the same
@@ -227,6 +228,8 @@ def info():
     return dict(loaded=SESSION["loaded"], name=SESSION["name"], path=SESSION["path"],
                 entries=out, junk=junk, n_strings=n_strings, notes=SESSION["notes"],
                 save=_save_info(), save_label=SESSION["save_label"], recheck=RECHECK,
+                underscores=dict(SESSION.get("underscores") or {}, counts=underscore_counts(_us_values()),
+                                 why=M.UNDERSCORE_WHY),
                 memory=str(mem[0]) if mem[0] else None, not_dup=not_dup, resumed=_resumable(mem[1]),
                 embedded=SESSION["embedded"], **_status())
 
@@ -268,9 +271,61 @@ def add(text):
     return dict(info(), added=ids, report=report)
 
 
+# ------------------------------------------------------------ underscores
+# How _ is written in DOIs and URLs is a property of the file: styles that
+# print them with \href / \url / \path (alphaurl, plainurl, natbib's) want a
+# plain _, styles that print the DOI as text want \_. Decided, in this order:
+# the user's switch (remembered in the sidecar), the file's own consistent
+# spelling, the config's `underscores`.
+
+def _us_values():
+    return [f.text for e in SESSION["entries"] for f in e.fields if f.key in M.UNDERSCORE_FIELDS]
+
+
+def _settle_underscores():
+    counts = underscore_counts(_us_values())
+    chosen = (SESSION.get("memory") or (None, {}))[1].get("underscores")
+    if chosen in ("plain", "escaped"):
+        mode, source = chosen, "chosen"
+    elif counts["escaped"] and not counts["plain"]:
+        mode, source = "escaped", "file"
+    elif counts["plain"] and not counts["escaped"]:
+        mode, source = "plain", "file"
+    else:
+        mode, source = config.get("underscores"), "mixed" if counts["plain"] and counts["escaped"] else "default"
+    SESSION["underscores"] = dict(mode=mode, source=source, counts=counts)
+
+
+def set_underscores(mode):
+    if mode not in ("plain", "escaped"):
+        raise ValueError(f"underscores: 'plain' or 'escaped', not {mode!r}")
+    SESSION["underscores"].update(mode=mode, source="chosen")
+    m = SESSION.get("memory")
+    if m and m[0] is not None:
+        m[1]["underscores"] = mode
+        _write_memory(*m)
+    return SESSION["underscores"]
+
+
+def _apply_underscores(text, mode):
+    """The entry text with the DOI / URL fields spelled as `mode` says; the
+    rest of the text is left exactly as it is."""
+    e = next((c for c in P.parse(text or "") if isinstance(c, P.Entry)), None)
+    if e is None:
+        return text
+    for f in e.fields:
+        if f.key in M.UNDERSCORE_FIELDS:
+            new = underscores(f.raw, mode)
+            if new != f.raw:
+                text = re.sub(r"(\b" + re.escape(f.name) + r"\s*=\s*)" + re.escape(f.raw),
+                              lambda m: m.group(1) + new, text, count=1)
+    return text
+
+
 def analyze(idx, choice=None):
     e = SESSION["entries"][idx]
-    r = M.analyze(e, house(), choice=choice, idx=idx, fill=SESSION["meta"][idx]["new"])
+    r = M.analyze(e, house(), choice=choice, idx=idx, fill=SESSION["meta"][idx]["new"],
+                  underscores=SESSION.get("underscores", {}).get("mode", "plain"))
     r["proposal_fp"] = _proposal_fp(r)
     with LOCK:
         SESSION["results"][idx] = r
@@ -348,6 +403,14 @@ def export(decisions, sort=False):
                                   lambda m: m.group(1) + nk + m.group(2), texts[i], count=1)
                 final_key[i] = nk
                 renames.append((e.key, nk))
+    mode = SESSION.get("underscores", {}).get("mode", "plain")
+    n_us = 0
+    for i in texts:                                  # the setting is for the whole file
+        if texts[i] is not None:
+            new = _apply_underscores(texts[i], mode)
+            if new != texts[i]:
+                n_us += 1
+                texts[i] = new
     for i, d in dec.items():
         into = d.get("into")
         if d["mode"] == "drop" and into is not None and int(into) in final_key:
@@ -386,7 +449,7 @@ def export(decisions, sort=False):
     SESSION["last_export"] = dict(bib=bib, texts=texts, explicit={i: bool(d.get("explicit")) for i, d in dec.items()},
                                   not_dup=[])
     chk = T.run(bib)
-    return dict(bib=bib, renames=renames, sed=sed,
+    return dict(bib=bib, renames=renames, sed=sed, underscores=dict(mode=mode, entries=n_us),
                 check=dict(ok=chk["ok"], warnings=chk["warnings"], errors=chk["errors"],
                            n=len(chk["items"]), available=chk.get("available", True),
                            missing=chk.get("missing")))
@@ -490,6 +553,9 @@ def _remember_saved(out, bib, not_dup):
         if e is None:
             continue
         k = fps[i] = fp(e.raw)
+        was_fp = fp(SESSION["entries"][i].raw)
+        if not ex["explicit"].get(i) and was_fp in old and k != was_fp:
+            reviewed[k] = old[was_fp]              # only re-spelled (underscores, links): still reviewed
         if ex["explicit"].get(i):
             was = old.get(fp(SESSION["entries"][i].raw)) or {}
             r = SESSION["results"].get(i)
@@ -601,6 +667,8 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/versions":
                 return self._send(200, versions.find(req.get("doi"), req.get("title", ""), req.get("author", ""),
                                                      req.get("type", ""), house(), req.get("arxiv")))
+            if p == "/api/underscores":
+                return self._send(200, set_underscores(req.get("mode")))
             if p == "/api/key":
                 a, y = req.get("author", ""), req.get("year", "")
                 strip = lambda v: v[1:-1] if v.startswith("{") and v.endswith("}") else v

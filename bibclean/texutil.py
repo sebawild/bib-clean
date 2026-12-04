@@ -86,8 +86,35 @@ def norm_pages(s):
     return s.replace(" ", "").lower()
 
 
+def unescape_underscores(s):
+    r"""DOIs and URLs as the styles want them: alphaurl (like plainurl, LIPIcs)
+    prints them with \href / \path / \url, which take '_' verbatim and show
+    '\_' with its backslash. People escape them out of habit from styles that
+    print the DOI as plain text."""
+    return re.sub(r"\{\\_\}|\\_|\\textunderscore(?:\{\}|\b\s*)", "_", s or "")
+
+
+def underscores(s, mode):
+    """s with the underscores spelled as `mode` asks: 'plain' (_) or 'escaped' (\\_)."""
+    if s is None:
+        return s
+    u = unescape_underscores(s)
+    return u.replace("_", "\\_") if mode == "escaped" else u
+
+
+def underscore_counts(values):
+    """How a file spells underscores in its DOIs and URLs -> dict(plain=n, escaped=m)."""
+    c = dict(plain=0, escaped=0)
+    for v in values:
+        if re.search(r"\{\\_\}|\\_|\\textunderscore", v or ""):
+            c["escaped"] += 1
+        elif "_" in (v or ""):
+            c["plain"] += 1
+    return c
+
+
 def norm_doi(s):
-    s = (s or "").strip()
+    s = unescape_underscores(s).strip()
     s = re.sub(r"^(https?://)?(dx\.)?doi\.org/", "", s, flags=re.I)
     s = re.sub(r"^doi:\s*", "", s, flags=re.I)
     return s.lower()

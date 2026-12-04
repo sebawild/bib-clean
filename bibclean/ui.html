@@ -131,6 +131,7 @@ table.fields td.v.now{width:39%;color:var(--wi-ink-strong)}
 .tools button[aria-pressed=true] kbd{background:transparent;color:#fff;border-color:#ffffff88}
 .tools .spacer{flex:1}
 .keyline{color:var(--wi-ink-soft);font-size:.9em;margin:-.1rem 0 .5rem} .keyline code{font-size:.95em}
+#usBtn{font-family:var(--mono);font-size:.82rem} #usBtn.mixed{border-color:var(--st-examine);background:var(--wi-pink)}
 #banner{background:var(--wi-pink);border-bottom:1px solid var(--wi-accent-soft);padding:.4rem 1rem;font-size:.92em;display:flex;gap:1rem;align-items:baseline}
 #banner[hidden]{display:none} #banner code{font-size:.9em;background:#fff;padding:0 .3em;border-radius:3px}
 #keysList label{display:block;padding:.1rem 0;font-family:var(--mono);font-size:.92em} #keysList{max-height:22rem}
@@ -203,6 +204,7 @@ dialog textarea{width:100%;height:12rem;font:12px var(--wi-font-mono)}
   <button id="addBtn" title="Add papers by DOI, arXiv id, URL or title (+)">Add…</button>
   <button id="joinBtn" title="Join a second .bib file into this collection">Join…</button>
   <button id="openBtn" title="Open another .bib file (replaces the collection)">Open…</button>
+  <button id="usBtn" hidden></button>
   <button id="keysBtn" title="Rename citekeys: a separate, explicit step (K)">Keys…</button>
   <button id="exportBtn" disabled title="Save with options: sort, download, unreviewed entries (E)">Export…</button>
   <button id="quickSave" class="primary" disabled title="Write what you decided so far (s or Ctrl+S)">Save <kbd>s</kbd></button>
@@ -394,6 +396,56 @@ async function loadText(text, name){
   if (!text.trim()) return toast("Nothing to load");
   start(await api("/api/load", {text, name}));
 }
+// ------------------------------------------------- underscores in DOIs / URLs
+// A setting of the whole file (server: _settle_underscores); switching it
+// re-spells the DOI / URL rows here exactly as merge.underscore_mode does.
+const US_FIELDS = new Set(["doi", "url", "urlhidden"]);
+const unescUs = s => s == null ? s : s.replace(/\{\\_\}|\\_|\\textunderscore(?:\{\}|\b\s*)/g, "_");
+const usConv = (s, m) => s == null ? s : (m === "escaped" ? unescUs(s).replace(/_/g, "\\_") : unescUs(s));
+function usRows(rows, mode, why){
+  const whys = Object.values(why);
+  for (const r of rows){
+    if (!US_FIELDS.has(r.out.toLowerCase()) || r.prop == null) continue;
+    let parts = (r.reason || "").split("; ").filter(p => p && !whys.includes(p));
+    r.prop = usConv(r.prop, mode);
+    if (r.orig != null && r.prop === r.orig){ if (r.kind === "style" && !parts.length){ r.kind = "same"; parts = ["agrees"]; } }
+    else if (r.orig != null && usConv(r.orig, mode) !== r.orig){ if (r.kind === "same"){ r.kind = "style"; parts = []; } parts.push(why[mode]); }
+    r.reason = parts.join("; ");
+  }
+}
+function setUsBtn(){
+  const u = ST.status && ST.status.underscores, b = $("#usBtn");
+  if (!u || !u.mode || ST.embedded){ b.hidden = true; return; }
+  b.hidden = false;
+  b.textContent = u.mode === "plain" ? "DOI/URL: _" : "DOI/URL: \\_";
+  b.classList.toggle("mixed", u.source === "mixed");
+  const where = {chosen: "your choice for this file", file: "as your file writes them",
+                 mixed: `your file mixes both (${u.counts.plain}× _, ${u.counts.escaped}× \\_); the next save makes them consistent`,
+                 default: "default from the config"}[u.source] || "";
+  b.title = (u.mode === "plain"
+      ? "Underscores in DOIs and URLs are written as _ . Right for alphaurl, plainurl, natbib's styles and others that print them with \\url / \\href (with \\_ they print a backslash)."
+      : "Underscores in DOIs and URLs are written as \\_ . Right for styles that print the DOI as plain text (with _ they stop with 'Missing $ inserted').")
+    + `\n(${where})\n\nClick to switch. Applies to every entry of the file at the next save, also entries you have not reviewed.`;
+}
+async function switchUs(){
+  const u = ST.status.underscores, mode = u.mode === "plain" ? "escaped" : "plain";
+  try { Object.assign(u, await api("/api/underscores", {mode})); } catch(e){ return toast(e.message); }
+  for (const e of ST.entries){
+    const r = ST.res[e.idx], st = ST.state[e.idx];
+    if (r && !r.error && r.rows){ usRows(r.rows, mode, u.why); r.status = recomputeStatus(r); }
+    if (st.rows){
+      usRows(st.rows, mode, u.why);
+      for (const row of st.rows) if (US_FIELDS.has(row.out.toLowerCase()))
+        row.cur = row.src === "proposal" ? row.prop : usConv(row.cur, mode);
+    }
+    renderListItem(e.idx);
+  }
+  setUsBtn(); renderFilters();
+  if (ST.cur >= 0) renderDetail();
+  const n = mode === "plain" ? u.counts.escaped : u.counts.plain;
+  toast(`DOIs and URLs: underscores now written as ${mode === "plain" ? "_" : "\\_"}` + (n ? `; the next save changes ${n} field(s) in your file` : ""));
+}
+
 function setChrome(s){
   s = s || ST.status || {};
   ST.embedded = !!s.embedded;
@@ -408,6 +460,7 @@ function start(s, cur){
   $("#exportBtn").disabled = false; $("#quickSave").disabled = false;
   setChrome(s);
   extend(s, true, false, cur);
+  setUsBtn();
   const uniq = ps => [...new Map(ps.map(p => [[...p].sort((x, y) => x - y).join("-"), p])).values()];
   ST.notDup = uniq(ST.notDup);
   ST.baseNotDup = JSON.stringify(ST.restore ? (s.not_dup || []) : ST.notDup);     // what the file itself implies
@@ -438,7 +491,7 @@ function extend(s, first, stay, cur){
     ST.links.push({a: e.idx, b: l.idx, ra: back ? back.role : null, rb: l.role, file: true});
     ST.notDup.push([e.idx, l.idx]);
   }
-  renderFilters(); renderList();
+  renderFilters(); renderList(); ST.status = {...ST.status, underscores: s.underscores || (ST.status && ST.status.underscores)}; setUsBtn();
   if (first) go(cur != null && ST.entries[cur] ? cur : 0); else if (ST.entries.length > from && !stay) go(from);
   if (ST.cur < 0) renderDetail();
   $("#progress").hidden = false; progress();
@@ -1308,6 +1361,7 @@ function afterSave(r, ex){
     b.hidden = false;
   }
   toast(`Saved ${name}: ${c.final} accepted, ${c.drop} removed` + (ex.check.warnings.length ? `; BibTeX: ${ex.check.warnings.length} warning(s)` : "")
+    + (ex.underscores && ex.underscores.entries ? `; ${ex.underscores.entries} entr${ex.underscores.entries === 1 ? "y" : "ies"} with ${ex.underscores.mode === "plain" ? "_" : "\\_"} in DOIs/URLs` : "")
     + (ex.check.available === false ? "; not checked with BibTeX (not installed)" : ""));
 }
 async function quickSave(){
@@ -1334,7 +1388,9 @@ async function build(){
 }
 function showExport(r){
   const chk = r.check;
-  $("#exportResult").innerHTML = `<p>${r.renames.length} key(s) renamed. ${chk.available === false
+  $("#exportResult").innerHTML = `<p>${r.renames.length} key(s) renamed.
+      ${r.underscores && r.underscores.entries ? `${r.underscores.entries} entr${r.underscores.entries === 1 ? "y gets" : "ies get"} ${r.underscores.mode === "plain" ? "_" : "\\_"} in DOIs/URLs (file setting).` : ""}
+      ${chk.available === false
       ? `<span class="warn">Not checked with BibTeX: ${esc(chk.missing || "bibtex not found")}.</span>`
       : `BibTeX on the result: ${chk.errors.length ? `<span class="err">${chk.errors.length} error(s)</span>` : "no errors"},
       ${chk.warnings.length} warning(s).`}</p>
@@ -1362,6 +1418,7 @@ $("#saveBtn").onclick = async () => {
 };
 $("#quickSave").onclick = quickSave;
 $("#keysBtn").onclick = openKeys;
+$("#usBtn").onclick = switchUs;
 $("#keysApply").onclick = applyKeys;
 $("#keysClose").onclick = () => $("#keysDlg").close();
 $("#keysAll").onclick = () => $("#keysList").querySelectorAll("input").forEach(b => b.checked = true);

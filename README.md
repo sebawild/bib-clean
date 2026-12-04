@@ -308,7 +308,7 @@ arXiv 1.5, your file 1, OpenAlex 1, Semantic Scholar 0.5).
 
 | Tag | Meaning |
 |---|---|
-| *style* | your value agrees with the sources; only formatting changes (venue name from `housestyle.json`, `--` in page ranges, LaTeX escapes for non-ASCII, brace-protected capitals in titles) |
+| *style* | your value agrees with the sources; only formatting changes (venue name from `housestyle.json`, `--` in page ranges, LaTeX escapes for non-ASCII, brace-protected capitals in titles, plain `_` in DOIs and URLs; see below) |
 | *added* | the field was missing and has weight ≥ 2 behind it |
 | *changed* | the sources outvote your value: at least twice its weight and 60% of all weight |
 | *disputed* | the sources disagree with you, but not that clearly: your value stays |
@@ -321,6 +321,23 @@ arXiv 1.5, your file 1, OpenAlex 1, Semantic Scholar 0.5).
   `has-preprint`, or the arXiv record naming the DOI). Otherwise you are
   asked. An `eprint` on a published entry is added only with formal evidence.
 - **Citekeys** are not part of the proposal; see Citekeys above.
+- **Underscores in DOIs and URLs** (common in Springer DOIs such as
+  `10.1007/3-540-36136-7_20`) are a setting of the whole file, switched with
+  the `DOI/URL: _` button in the header. No spelling is right for every style:
+
+  | Write | Right for | Wrong for |
+  |---|---|---|
+  | `_` | `alphaurl`, `plainurl` (LIPIcs), natbib's styles, the other urlbst styles: they print DOIs and URLs with `\href`, `\path` or `\url` | styles that print the DOI as plain text: LaTeX stops with "Missing $ inserted" |
+  | `\_` | styles that print the DOI as plain text | the styles on the left: they print `doi:10.1007/3-540-36136-7\_20`, backslash included |
+
+  When a file is opened, bibclean takes the spelling the file already uses
+  consistently, so a consistent file never changes on its own. A file that
+  mixes both, or has no underscores yet, gets the config's `underscores`
+  (default `_`); the button is then highlighted. Switching re-spells every
+  DOI and URL of the file at the next save, entries you have not reviewed
+  included, and nothing else in them; your choice is remembered for the file.
+  Either way, bibclean reads `\_`, `{\_}` and `\textunderscore` as `_` for
+  lookups and duplicates (before, an escaped DOI found nothing).
 - **Entry types**: `@online` → `@misc`, `@thesis` → `@phdthesis` /
   `@mastersthesis`.
 
@@ -360,6 +377,7 @@ arXiv 1.5, your file 1, OpenAlex 1, Semantic Scholar 0.5).
 | `style` | BibTeX style for previews and checks (default `alphaurl`) |
 | `port` | default 8765; the next free port is used if it is taken |
 | `remember` | `false`: no `refs.bibclean.json` (reviewed entries, review in progress) |
+| `underscores` | `"plain"` (default) or `"escaped"`: how to write `_` in DOIs and URLs in files that do not settle it themselves |
 | `cache` | default `~/.cache/bibclean`; `$BIBCLEAN_CACHE` overrides it |
 
 `bibclean/housestyle.json` holds venue names (by dblp stream id), series,

@@ -134,7 +134,8 @@ def is_arxiv_doi(doi):
 
 
 def doi_of_url(url):
-    m = re.search(r"(?:doi\.org/|/doi/(?:abs/|full/|pdf/)?)(10\.\d{4,9}/[^\s?#]+)", url or "", re.I)
+    url = re.sub(r"\{\\_\}|\\_", "_", url or "")         # \_ as written in .bib files
+    m = re.search(r"(?:doi\.org/|/doi/(?:abs/|full/|pdf/)?)(10\.\d{4,9}/[^\s?#]+)", url, re.I)
     return m.group(1).rstrip(".") if m else None
 
 

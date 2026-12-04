@@ -16,6 +16,8 @@ All keys are optional:
     port         default port of the UI (default: 8765)
     cache        lookup cache directory (default: ~/.cache/bibclean;
                  $BIBCLEAN_CACHE overrides it)
+    underscores  "plain" (default) or "escaped": how to write _ in DOIs and URLs
+                 when a file does not settle it itself (see README)
     remember     false: do not keep <name>.bibclean.json next to the file
                  (reviewed entries and the review in progress)
 """
@@ -28,7 +30,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 PATH = pathlib.Path(os.environ.get("BIBCLEAN_CONFIG",
                                    pathlib.Path.home() / ".config" / "bibclean" / "config.json"))
 DEFAULTS = dict(mailto="", hide_urls=[], housestyle=None, style="alphaurl",
-                port=8765, cache=None, remember=True)
+                port=8765, cache=None, remember=True, underscores="plain")
 RETIRED = {"in_place"}             # accepted and ignored: Save always writes the opened file
 _conf = None
 

@@ -35,7 +35,7 @@ from difflib import SequenceMatcher
 from . import bibtex_safe as B
 from . import sources as S
 from .bibparse import brace
-from .texutil import (author_key, citekey, fold, is_abbreviated, latex_to_unicode,
+from .texutil import (author_key, citekey, fold, is_abbreviated, latex_to_unicode, unescape_underscores, underscores,
                      mathjax_to_tex, norm_authors, norm_doi, norm_pages,
                      norm_simple, norm_text, parse_name, split_authors,
                      strip_braces)
@@ -54,6 +54,10 @@ JUNK = {"issn", "collection", "language", "keywords", "abstract", "copyright",
         "archiveprefix", "primaryclass", "eprinttype", "eprintclass",
         "arxivid", "arxiv", "articleno", "numpages", "location", "urldate"}
 JUNK_PREFIX = ("bdsk-url-", "bdsk-file-")
+UNDERSCORE_FIELDS = ("doi", "url", "urlhidden")
+UNDERSCORE_WHY = {"plain": "_ written plain, as set for this file",
+                  "escaped": "_ written as \\_, as set for this file"}
+_US_PLAIN = UNDERSCORE_WHY["plain"]
 TYPOS = {"volumne": "volume", "editors": "editor", "authors": "author",
          "adress": "address", "booktile": "booktitle", "jounral": "journal",
          "publisehr": "publisher"}
@@ -281,7 +285,7 @@ def author_overlap(file_authors, rec_authors):
 
 # ================================================================== analyze
 
-def analyze(entry, house, choice=None, idx=None, fill=False):
+def analyze(entry, house, choice=None, idx=None, fill=False, underscores="plain"):
     choice = choice or {}
     F = {}
     dup_fields = []
@@ -422,6 +426,7 @@ def analyze(entry, house, choice=None, idx=None, fill=False):
 
     # ---------------------------------------------------------- 5. cleanup
     rows = _cleanup(entry, F, rows, final_type, house, report, res)
+    underscore_mode(rows, underscores)
     res["rows"] = rows
     res["report"] = report
 
@@ -867,6 +872,9 @@ def _style_same_group(lf, raw, text, best, others, house, final_type, report):
         return None
     if lf == "doi":
         d = re.sub(r"^(https?://)?(dx\.)?doi\.org/", "", text.strip(), flags=re.I)
+        u = unescape_underscores(d)
+        if u != d:
+            return brace(u), _US_PLAIN + ("; bare DOI" if d != text.strip() else "")
         if d != text:
             return brace(d), "bare DOI"
         return None
@@ -952,6 +960,12 @@ def _cleanup(entry, F, rows, final_type, house, report, res):
                 hide = "the URL is the arXiv page of the eprint"
             if hide:
                 row.update(out="urlHidden", kind="renamed", reason=hide)
+            if unescape_underscores(u) != u:
+                row["prop"] = brace(unescape_underscores(u))
+                if row["kind"] == "same":
+                    row.update(kind="style", reason=_US_PLAIN)
+                else:
+                    row["reason"] += "; " + _US_PLAIN
         elif k == "institution" and final_type in ("phdthesis", "mastersthesis") and "school" not in F:
             row.update(out="school", kind="renamed", reason="theses take 'school' in alphaurl")
         elif k == "month":
@@ -991,6 +1005,28 @@ def _order(fields):
 
 RANK = {"same": 0, "style": 1, "renamed": 2, "removed": 2, "available": 0, "added": 3,
         "changed": 4, "disputed": 5}
+
+
+def underscore_mode(rows, mode):
+    """Spell the underscores in DOI and URL rows as the file wants them
+    (`underscores` setting of the collection), and say so where that changes
+    the file's value. The UI does the same when the setting is switched."""
+    why = UNDERSCORE_WHY[mode]
+    for r in rows:
+        if r["out"].lower() not in UNDERSCORE_FIELDS or r["prop"] is None:
+            continue
+        parts = [p for p in (r.get("reason") or "").split("; ") if p and p not in UNDERSCORE_WHY.values()]
+        r["prop"] = underscores(r["prop"], mode)
+        orig = r.get("orig")
+        if orig is not None and r["prop"] == orig:
+            if r["kind"] == "style" and not parts:
+                r["kind"], parts = "same", ["agrees"]
+        elif orig is not None and underscores(orig, mode) != orig:
+            if r["kind"] == "same":
+                r["kind"], parts = "style", []
+            parts.append(why)
+        r["reason"] = "; ".join(parts)
+    return rows
 
 
 def _status(rows, res):
