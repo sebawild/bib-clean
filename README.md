@@ -391,6 +391,7 @@ evidence out), `bibclean.server` (the review UI over entries you generate
 from your own data, with a hook for writing the result back). See
 `DEVNOTES.md`.
 
-## License
+## Authors and license
 
+Written by Sebastian Wild with Claude (Anthropic).
 MIT; see `LICENSE`. The project page is at <https://www.wild-inter.net/bib-clean/>.
