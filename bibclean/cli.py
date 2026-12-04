@@ -14,9 +14,9 @@ bibclean -- clean a .bib file for alphaurl, entry by entry, with a diff UI.
 LINK is an arXiv id or URL, a DOI or DOI URL, a dblp / Semantic Scholar /
 publisher page URL, or a title in quotes.
 
-Save writes refs.bib itself; the file as it was when bibclean started is kept
-as refs.bib.bak. --copy writes refs.clean.bib next to it instead and leaves
-refs.bib alone. Citekeys are never renamed unless you ask for it.
+Save writes refs.bib itself (it is meant to be under version control); a copy
+of the file as it was when bibclean started goes to ~/.cache/bibclean/backups.
+Renamed citekeys go into refs.renames.sed, for your .tex files.
 Your decisions are remembered in refs.bibclean.json: a review continues
 where you left it, and entries you decided on are not flagged again
 (--recheck looks them up again). `add --to` only ever appends.
@@ -54,10 +54,7 @@ def cmd_ui(argv):
     ap.add_argument("bib", nargs="*", help="the file to clean; further files are joined in")
     ap.add_argument("--add", action="append", default=[], metavar="LINK",
                     help="add this paper (repeatable)")
-    ap.add_argument("-o", "--out", help="where Save writes (default: the file itself, with a .bak copy)")
-    ap.add_argument("--copy", action="store_true", default=None,
-                    help="Save writes <name>.clean.bib next to the file and leaves the file alone")
-    ap.add_argument("--in-place", action="store_true", help=argparse.SUPPRESS)   # the default now
+    ap.add_argument("-o", "--out", help="write to this file instead of the opened one")
     ap.add_argument("--recheck", action="store_true",
                     help="look up entries again that you reviewed before (default: they are left alone)")
     ap.add_argument("--no-resume", action="store_true",
@@ -71,13 +68,7 @@ def cmd_ui(argv):
     server.RECHECK, server.RESUME = a.recheck, not a.no_resume
     if a.bib:
         p = pathlib.Path(a.bib[0]).resolve()
-        in_place = False if a.copy else True if a.in_place else config.get("in_place")
-        if a.out:
-            out = pathlib.Path(a.out).resolve()
-        elif in_place or not p.exists():
-            out = p
-        else:
-            out = p.with_name(p.stem + ".clean.bib")
+        out = pathlib.Path(a.out).resolve() if a.out else p
         if p.exists():
             server.load(p.read_text(encoding="utf-8"), p.name, str(p), str(out))
         else:

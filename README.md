@@ -26,7 +26,6 @@ library only, no account, nothing leaves your machine except the lookups.
     bibclean.py refs.bib more.bib        ... with more.bib joined in
     bibclean.py refs.bib --add LINK      ... and a paper added (repeatable)
     bibclean.py                          empty collection; add, paste or drop in the UI
-    bibclean.py refs.bib --copy          ... but write refs.clean.bib, leave refs.bib alone
     bibclean.py new.bib                  empty collection that is saved as new.bib
     bibclean.py refs.bib --recheck       also look up entries you reviewed before
     bibclean.py add LINK...              no UI: print the entries for these papers
@@ -73,27 +72,33 @@ version. Everything has a key as well; `?` lists them.
 
 ## Saving
 
-`Save` (key `s`, or Ctrl+S) writes what you have decided so far: accepted
-entries as shown, removed ones gone, everything you have not decided on
-exactly as it was. Save as often as you like; the review goes on where you
-were, and edits or answers on entries you have not accepted yet stay in the
-review.
+`Save` (key `s`, or Ctrl+S) writes the opened file directly, so it always
+reflects what you have saved:
 
-| Started as | Save writes |
-|---|---|
-| `bibclean.py refs.bib` | `refs.bib` itself. The file as it was when bibclean started is kept as `refs.bib.bak` (once per run, not once per save). Refused if the file was changed by something else in the meantime |
-| `bibclean.py refs.bib --copy` | `refs.clean.bib` next to it; `refs.bib` is left alone |
-| `bibclean.py refs.bib -o out.bib` | `out.bib` |
-| `bibclean.py new.bib` (does not exist yet) | `new.bib` |
-| pasted / dropped in the browser | nothing; `Export…` offers a download |
+- entries you accepted, as shown; entries you removed or merged, gone;
+- citekeys you renamed (see Citekeys), whether or not you accepted the
+  entry otherwise; the renames also go into `refs.renames.sed`;
+- everything else exactly as it was, byte for byte.
 
-`"in_place": false` in the config makes `--copy` the default.
-`bibclean.py add ... --to refs.bib` only ever appends to `refs.bib`.
-Entries you do not touch are written back byte for byte. Before anything is
-written, the result is run through `bibtex`; if that reports errors, nothing
-is saved and you see them. `Export…` (key `E`) is the long form: sort the
-entries, write the proposal also for entries you have not looked at,
-download instead of saving.
+Save as often as you like; the review goes on where you were, and edits or
+answers on entries you have not accepted yet stay in the review.
+
+bibclean assumes your `.bib` is under version control: `git diff` shows what
+a save changed, and `git checkout` undoes it. As a safety net it also copies
+the file as it was before the first save of a run to
+`~/.cache/bibclean/backups/` (the last 20 per file), never into your folder.
+A save is refused if something else changed the file since bibclean read it.
+
+Before anything is written, the result is run through `bibtex`; if that
+reports errors, nothing is saved and you see them. Without `bibtex` installed
+the save goes through and says that it was not checked.
+
+`-o out.bib` writes there instead and leaves the opened file alone; a file
+that does not exist yet (`bibclean.py new.bib`) is created at the first save.
+Pasted or dropped files have no place to be saved; `Export…` offers a
+download. `bibclean.py add ... --to refs.bib` only ever appends.
+`Export…` (key `E`) is the long form of saving: sort the entries, write the
+proposal also for entries you have not looked at, download.
 
 ## Citekeys
 
@@ -110,9 +115,11 @@ Keys change in exactly two cases, both by your explicit action:
 - **You merge duplicates.** The merged entries are gone, and with them
   their keys.
 
-In both cases the next save tells you which keys changed and writes the
-renames to `refs.renames.sed` (appending, if earlier renames are still in
-there). Applying them is your step:
+In both cases the next save writes the new keys into `refs.bib`, appends
+the renames to `refs.renames.sed` next to it, and tells you which keys
+changed. A rename does not need the entry to be accepted: the entry is
+otherwise written as it was. Applying the renames to your sources is your
+step:
 
     sed -i -E -f refs.renames.sed *.tex
 
@@ -352,7 +359,6 @@ arXiv 1.5, your file 1, OpenAlex 1, Semantic Scholar 0.5).
 | `housestyle` | another `housestyle.json` instead of the one in the package |
 | `style` | BibTeX style for previews and checks (default `alphaurl`) |
 | `port` | default 8765; the next free port is used if it is taken |
-| `in_place` | `false`: Save writes `refs.clean.bib` instead of the opened file |
 | `remember` | `false`: no `refs.bibclean.json` (reviewed entries, review in progress) |
 | `cache` | default `~/.cache/bibclean`; `$BIBCLEAN_CACHE` overrides it |
 

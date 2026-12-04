@@ -142,8 +142,8 @@ footer{border-top:1px solid var(--rule-soft);padding:22px 0 40px;font-size:.875e
         published versions? is this arXiv paper the same?) are asked, never guessed. Duplicates are merged with
         <kbd>m</kbd>. Citekeys are never renamed unless you ask; when you do, you get a sed script for your
         <code>.tex</code> files.</li>
-      <li><strong>Save</strong> with <kbd>s</kbd>, as often as you like: what you decided is written, the rest
-        stays as it was, and a backup of the original file is kept. The result is run through real
+      <li><strong>Save</strong> with <kbd>s</kbd>, as often as you like: what you decided is written straight into
+        your file, the rest stays as it was byte for byte, so <code>git diff</code> shows exactly what changed. The result is run through real
         <code>bibtex</code> first. Your decisions are remembered in a small JSON file, so a review survives a
         restart and an entry you settled is not flagged again.</li>
     </ol>

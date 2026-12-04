@@ -51,9 +51,10 @@ the page loses them (the lookups are cached, the decisions are not).
   a dropped entry are swallowed. A decision `{"mode": "drop", "into": k}`
   means "merged into entry k" and adds a rename to the sed script.
   A stub with no decision is never written.
-- `save` writes to `SESSION["out"]`. If that is the opened file (in place):
-  refuse if the file changed on disk since it was read, keep `.bak`, and
-  then reload the saved text as the new collection.
+- `save` writes to `SESSION["out"]` (the opened file unless `-o`). If that
+  is the opened file: refuse if the file changed on disk since it was read,
+  copy the pre-run state to `<cache>/backups/` once per run, and then reload
+  the saved text as the new collection.
 - Embedded use: `SAVE_HOOK` replaces `save`; the UI hides
   Add / Join / Open.
 
@@ -256,21 +257,24 @@ the entries (clutter, and it could not hold a review in progress).
 - Not remembered: version search results, and anything for pasted or
   dropped files (no path to put the file next to). In embedded mode
   (`SAVE_HOOK`) there is no memory.
-- Known edge: an entry edited but not accepted is written as original under
-  "keep original"; saving in place then loses the edit. The Export dialog
-  counts these and warns.
+- An entry edited but not accepted is written as original; the edit stays
+  in the review (carried over the save). The Export dialog counts these.
 
 ## 6c. Saving, keys, and the view (4 Dec 2026, later)
 
 The tool's normal case is an existing project: a `.bib` that `.tex` files
 cite. Three decisions follow from that.
 
-- **Save in place, often.** Default target is the opened file; `--copy` (or
-  `in_place: false`) restores the old `refs.clean.bib` behavior. The backup
-  `refs.bib.bak` is written once per process and path (`BACKED_UP`), so it
-  holds the state before the session however often one saves. `s` / Ctrl+S
-  exports with "undecided entries stay as they are" and saves without a
-  dialog; BibTeX errors in the result block the save and open the dialog.
+- **Save in place, often.** The target is always the opened file (`-o`
+  aside); `--copy`, `in_place` and `refs.clean.bib` were removed the same
+  evening, since the user's bib files are all under git and git is the undo.
+  The pre-run state is copied once per process and path (`BACKED_UP`) to
+  `<cache>/backups/<stem>-<hash of path>/`, last 20 kept, so nothing lands
+  in the user's repository. `s` / Ctrl+S exports with "undecided entries
+  stay as they are" and saves without a dialog; BibTeX errors in the result
+  block the save and open the dialog. Missing `bibtex` / `.bst` is not an
+  error (`texcheck.run` returns `available: False`): the save goes through
+  and says it was not checked.
 - **Continuity across a save.** After an in-place save the server reloads
   the saved text as the collection (entry numbers change when entries were
   removed) and returns `map` (old number → new, matched by fingerprint of
@@ -280,7 +284,9 @@ cite. Three decisions follow from that.
   Accepted and kept entries come back as reviewed.
 - **Citekeys are never renamed implicitly.** `keepsKey()`: an existing entry
   keeps its key unless `st.rename` was set by the Keys dialog or the entry's
-  Rename button; added papers get the pattern's key. A key difference no
+  Rename button; added papers get the pattern's key. A rename stands on its
+  own: an entry not accepted is written as original with the new key
+  (decision field `rekey`, applied by `server.export`). A key difference no
   longer makes an entry "style" (which also ends the perpetual "style" of
   suffixed keys). Merging still removes keys; that is announced like a
   rename. After a save that changed keys a banner names them and the sed

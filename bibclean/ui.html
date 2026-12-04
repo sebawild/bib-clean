@@ -811,7 +811,8 @@ async function refreshKey(idx){
 // on the entry). Added papers have no key yet and get the pattern's.
 function keepsKey(i){
   const st = ST.state[i], e = ST.entries[i];
-  return st.decision === "original" || !st.rows || (!e.new && !st.rename);
+  if (!st.rows) return true;
+  return e.new ? st.decision === "original" : !st.rename;     // a rename stands whether or not the entry is accepted
 }
 function finalKeys(){
   const base = {}, out = {};
@@ -833,7 +834,6 @@ function suggestedKey(i){ const st = ST.state[i], e = ST.entries[i];
   return st.rows && !e.new && st.keyAuto && st.key && st.key !== e.key ? st.key : null; }
 function setRename(i, on){
   ST.state[i].rename = on;
-  if (ST.state[i].decision === "original") ST.state[i].decision = "pending";
   ST.entries.forEach(e => renderListItem(e.idx));
 }
 function openKeys(){
@@ -1008,7 +1008,7 @@ function renderDetail(){
     <span class="type">@${esc(st.type)}${tr.kind!=="same" ? ` <span class="from">@${esc(tr.orig)}</span> <span class="tag ${tr.kind}" title="${esc(tr.reason)}">${tr.kind}</span>`:""}</span>
     <span class="decision">${decisionText(st.decision)}</span></div>`;
   if (sk && !ST.embedded) h += st.rename
-    ? `<p class="keyline">Citekey renamed from <code>${esc(e.key)}</code>; the save adds it to <code>${esc(ST.save ? ST.save.sed : "renames.sed")}</code> for your .tex files. <button data-act="unrename">Keep ${esc(e.key)}</button></p>`
+    ? `<p class="keyline">Citekey renamed from <code>${esc(e.key)}</code>; the next save writes it, also if you do not accept the entry, and adds it to <code>${esc(ST.save ? ST.save.sed : "renames.sed")}</code> for your .tex files. <button data-act="unrename">Keep ${esc(e.key)}</button></p>`
     : `<p class="keyline">Citekey stays <code>${esc(e.key)}</code>. By the pattern it would be <code>${esc(sk)}</code>. <button data-act="rename" title="Breaks \\cite{${esc(e.key)}} until your .tex files are changed too">Rename…</button></p>`;
   h += `<div class="tools">
     <button data-act="accept" aria-pressed="${st.decision==="final"}" title="Write this entry as shown on the left">✓ Accept <kbd>a</kbd></button>
@@ -1245,7 +1245,7 @@ function openExport(){
     ${(() => { const lost = ST.entries.filter(e => { const st = ST.state[e.idx]; return st.decision === "pending" && !e.new && st.rows &&
         (st.rows.some(r => r.src !== "proposal" && !r.mergedNew && !r.mergedSet) || (st.answered && Object.keys(st.answered).length)); }).length;
       return lost ? `<p class="warn">${lost} entr${lost===1?"y has":"ies have"} edits or answers of yours but ${lost===1?"is":"are"} not accepted yet (<kbd>a</kbd>):
-        a save writes ${lost===1?"it":"them"} unchanged for now${ST.save && ST.save.in_place ? "; your edits stay in the review" : ""}.</p>` : ""; })()}
+        a save writes ${lost===1?"it":"them"} unchanged for now; your edits stay in the review.</p>` : ""; })()}
     ${newPending ? `<p class="hint">${newPending} added paper(s) are not accepted yet: they are written as proposed if a source knows them, and left out otherwise.</p>` : ""}
     ${ST.links.length ? `<p class="hint">${ST.links.filter(l => alive(l.a) != null && alive(l.b) != null).length} pair(s) of versions are linked (<code>conferencepaper</code> / <code>fullpaper</code> / <code>preprint</code>); the links are also written into entries you keep as original.</p>` : ""}
     ${groups ? `<p class="warn">${groups} group(s) of possible duplicates are still in the collection (filter “Duplicates”).</p>` : ""}
@@ -1260,7 +1260,7 @@ function makeDecisions(unrev){
   const willFinal = e => { const st = ST.state[e.idx]; return st.decision === "final" || (st.decision === "pending" &&
     (unrev === "final" || e.new || ST.entries.some(x => ST.state[x.idx].mergedInto === e.idx))); };
   const fk = finalKeys(), keysNow = {};
-  for (const e of ST.entries) keysNow[e.idx] = willFinal(e) && ST.state[e.idx].rows ? (fk[e.idx] ?? e.key) : e.key;
+  for (const e of ST.entries) keysNow[e.idx] = willFinal(e) || ST.state[e.idx].rename ? (fk[e.idx] ?? e.key) : e.key;
   for (const e of ST.entries){
     const st = ST.state[e.idx];
     let mode = st.decision === "pending" ? unrev : st.decision;
@@ -1274,6 +1274,7 @@ function makeDecisions(unrev){
     decisions[e.idx] = mode === "final" ? {mode, entry: entryOf(e.idx, keysNow)} : {mode};
     if (st.decision !== "pending") decisions[e.idx].explicit = true;       // decided by you: remembered as reviewed
     if (mode === "drop" && st.mergedInto != null) decisions[e.idx].into = st.mergedInto;
+    if (mode === "original" && keysNow[e.idx] !== e.key) decisions[e.idx].rekey = keysNow[e.idx];
     if (mode === "original"){        // kept as it is, except for its links to other versions
       const lf = linkFields(e.idx, keysNow), extra = {};
       for (const l of e.links || []) if (l.idx != null) extra[ROLEF[l.role]] = null;
@@ -1293,7 +1294,7 @@ function afterSave(r, ex){
     for (const e of ST.entries){
       const j = map[e.idx], st = ST.state[e.idx];
       if (j == null || st.decision !== "pending" || e.new || !st.rows || !ST.res[e.idx] || ST.res[e.idx].error) continue;
-      carry[j] = entryBlob(e.idx) || {decision: "pending"}; pre[j] = ST.res[e.idx];
+      carry[j] = entryBlob(e.idx) || {decision: "pending"}; delete carry[j].rename; pre[j] = ST.res[e.idx];
     }
     const nd = ST.notDup.map(p => [map[p[0]], map[p[1]]]).filter(p => p[0] != null && p[1] != null).concat(r.session.not_dup || []);
     ST.preres = pre;
@@ -1307,7 +1308,7 @@ function afterSave(r, ex){
     b.hidden = false;
   }
   toast(`Saved ${name}: ${c.final} accepted, ${c.drop} removed` + (ex.check.warnings.length ? `; BibTeX: ${ex.check.warnings.length} warning(s)` : "")
-    + (r.written.some(w => w.endsWith(".bak")) ? "; backup kept as .bak" : ""));
+    + (ex.check.available === false ? "; not checked with BibTeX (not installed)" : ""));
 }
 async function quickSave(){
   if (!ST.save) return openExport();                  // pasted or dropped: nowhere to write, offer the download
@@ -1316,7 +1317,7 @@ async function quickSave(){
   try {
     const ex = await api("/api/export", {decisions: makeDecisions("original"), sort: false});
     ST.export = ex;
-    if (ex.check.errors.length){                      // BibTeX rejects the result: show it instead of writing it
+    if (ex.check.available !== false && ex.check.errors.length){   // BibTeX rejects the result: show it instead of writing it
       openExport(); showExport(ex);
       return toast("Not saved: BibTeX reports errors in the result");
     }
@@ -1333,9 +1334,10 @@ async function build(){
 }
 function showExport(r){
   const chk = r.check;
-  $("#exportResult").innerHTML = `<p>${r.renames.length} key(s) renamed. BibTeX on the result:
-      ${chk.errors.length ? `<span class="err">${chk.errors.length} error(s)</span>` : "no errors"},
-      ${chk.warnings.length} warning(s).</p>
+  $("#exportResult").innerHTML = `<p>${r.renames.length} key(s) renamed. ${chk.available === false
+      ? `<span class="warn">Not checked with BibTeX: ${esc(chk.missing || "bibtex not found")}.</span>`
+      : `BibTeX on the result: ${chk.errors.length ? `<span class="err">${chk.errors.length} error(s)</span>` : "no errors"},
+      ${chk.warnings.length} warning(s).`}</p>
     ${chk.errors.concat(chk.warnings).slice(0,12).map(w => `<div class="warn">${esc(w)}</div>`).join("")}
     <details><summary>Preview the file</summary><pre class="bib">${esc(r.bib.slice(0, 20000))}</pre></details>
     ${r.sed ? `<details><summary>renames.sed</summary><pre class="bib">${esc(r.sed)}</pre></details>` : ""}`;

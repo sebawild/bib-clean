@@ -52,7 +52,8 @@ def _fresh():
                 extras=[], memory=None, resumed=None)
 
 
-BACKED_UP = set()                    # files whose pre-session state is in <name>.bak already
+BACKED_UP = {}                       # file -> its backup from before the first save of this run
+KEEP_BACKUPS = 20                    # per file, in <cache>/backups/
 RECHECK = False                      # --recheck: look reviewed entries up again
 RESUME = True                        # --no-resume: ignore a review in progress
 
@@ -341,6 +342,12 @@ def export(decisions, sort=False):
         else:
             texts[i] = _with_fields(e, d.get("extra") or {})
             final_key[i] = e.key
+            nk = d.get("rekey")                  # renamed, but otherwise kept as it is
+            if nk and nk != e.key and texts[i]:
+                texts[i] = re.sub(r"^(\s*@\s*\w+\s*[{(]\s*)" + re.escape(e.key) + r"(\s*,)",
+                                  lambda m: m.group(1) + nk + m.group(2), texts[i], count=1)
+                final_key[i] = nk
+                renames.append((e.key, nk))
     for i, d in dec.items():
         into = d.get("into")
         if d["mode"] == "drop" and into is not None and int(into) in final_key:
@@ -381,7 +388,8 @@ def export(decisions, sort=False):
     chk = T.run(bib)
     return dict(bib=bib, renames=renames, sed=sed,
                 check=dict(ok=chk["ok"], warnings=chk["warnings"], errors=chk["errors"],
-                           n=len(chk["items"])))
+                           n=len(chk["items"]), available=chk.get("available", True),
+                           missing=chk.get("missing")))
 
 
 def _with_fields(e, extra):
@@ -446,9 +454,22 @@ def _save_info():
         return None
     o = pathlib.Path(out)
     in_place = bool(SESSION["path"]) and o == pathlib.Path(SESSION["path"])
-    label = f"Save {o.name}" + (f" (backup: {o.name}.bak)" if in_place and o.exists() else "")
-    return dict(path=str(o), label=label, in_place=in_place, name=o.name,
-                sed=o.with_name(o.stem.removesuffix(".clean") + ".renames.sed").name)
+    return dict(path=str(o), label=f"Save {o.name}", in_place=in_place, name=o.name,
+                sed=o.with_name(o.stem + ".renames.sed").name)
+
+
+def _backup(path, text):
+    """The file as it was before the first save of this run, kept out of the
+    user's folder (which is usually under version control): <cache>/backups/,
+    the last KEEP_BACKUPS per file."""
+    d = S.CACHE / "backups" / (pathlib.Path(path).stem + "-" + hashlib.sha1(str(path).encode()).hexdigest()[:8])
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / (datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S") + "_" + pathlib.Path(path).name)
+    f.write_text(text, encoding="utf-8")
+    old = sorted(d.glob("*_" + pathlib.Path(path).name))
+    for x in old[:-KEEP_BACKUPS]:
+        x.unlink()
+    return f
 
 
 def _remember_saved(out, bib, not_dup):
@@ -502,15 +523,12 @@ def save(bib, sed, not_dup=None):
                              f"Download the result, or restart bibclean on the new file.")
         if SESSION["disk"] is None:
             raise ValueError(f"{out.name} did not exist when bibclean started but does now; not overwritten.")
-        bak = out.with_name(out.name + ".bak")
-        if str(out) not in BACKED_UP:          # the backup is the file as it was before this run of bibclean,
-            bak.write_text(now, encoding="utf-8")   # not the state before the latest of several saves
-            BACKED_UP.add(str(out))
-        written.append(str(bak))
+        if str(out) not in BACKED_UP:          # the file as it was before this run, not before the latest save
+            BACKED_UP[str(out)] = str(_backup(out, now))
     out.write_text(bib, encoding="utf-8")
     written.insert(0, str(out))
     if sed:
-        s = out.with_name(out.stem.removesuffix(".clean") + ".renames.sed")
+        s = out.with_name(out.stem + ".renames.sed")
         if s.exists():                         # renames of earlier saves may not have been applied yet
             old = s.read_text(encoding="utf-8")
             new = [l for l in sed.splitlines() if l not in old.splitlines()]
@@ -520,7 +538,7 @@ def save(bib, sed, not_dup=None):
             s.write_text(sed, encoding="utf-8")
         written.append(str(s))
     _remember_saved(out, bib, not_dup or [])
-    res = dict(written=written)
+    res = dict(written=written, backup=BACKED_UP.get(str(out)))
     if si["in_place"]:                    # the saved file is the collection now
         ex = SESSION.get("last_export") or {}
         old_fp = {}

@@ -11,6 +11,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("BIBCLEAN_CONFIG", str(ROOT / "tests" / "no-such-config.json"))
+os.environ["BIBCLEAN_CACHE"] = tempfile.mkdtemp(prefix="bibclean-test-cache-")   # backups go here, not into ~/.cache
 
 from bibclean import bibparse as P          # noqa: E402
 from bibclean import bibtex_safe as B       # noqa: E402
@@ -139,9 +140,9 @@ with tempfile.TemporaryDirectory() as d:
     check(server.export(dec, sort=True)["bib"].startswith('@string{x = "Y"}'), "export: sorted output starts with the macros")
     ex = server.export(dec)                      # (a save always follows the export it writes)
     out = server.save(ex["bib"], ex["sed"])
-    check(f.read_text() == ex["bib"] and (d / "refs.bib.bak").read_text() == BIB and (d / "refs.renames.sed").exists()
-          and "session" in out and len(out["session"]["entries"]) == 5,
-          "save in place: file written, .bak kept, the saved file becomes the collection")
+    check(f.read_text() == ex["bib"] and pathlib.Path(out["backup"]).read_text() == BIB and (d / "refs.renames.sed").exists()
+          and not (d / "refs.bib.bak").exists() and "session" in out and len(out["session"]["entries"]) == 5,
+          "save: the opened file is written, its backup goes to the cache (not next to it), the saved file becomes the collection")
     check(out["map"] == {1: 0, 3: 1, 4: 2, 5: 3, 6: 4}, "save in place: old entry numbers map to the new ones")
     f.write_text(f.read_text() + "% edited elsewhere\n")
     try:
@@ -149,10 +150,24 @@ with tempfile.TemporaryDirectory() as d:
         check(False, "save in place: refuses when the file changed on disk")
     except ValueError:
         check(f.read_text().endswith("% edited elsewhere\n"), "save in place: refuses when the file changed on disk")
-    server.load(BIB, "refs.bib", str(f), str(d / "refs.clean.bib"))
+    server.load(f.read_text(), "refs.bib", str(f), str(f))
+    ex2 = server.export({"0": {"mode": "original", "rekey": "Renamed2018"}, "1": {"mode": "original"}})
+    out2 = server.save(ex2["bib"], ex2["sed"])
+    check(ex2["bib"].startswith("@inproceedings{Renamed2018,") and ex2["renames"] == [["MunroWild2018", "Renamed2018"]]
+          and "Renamed2018" in (d / "refs.renames.sed").read_text() and out2["backup"] == out["backup"],
+          "rename without accepting: the key changes in the file and goes into renames.sed; one backup per run")
+    server.load(BIB, "refs.bib", str(f), str(d / "other.bib"))
     server.save("@misc{k, title={T}}\n", "")
-    check((d / "refs.clean.bib").exists() and f.read_text().endswith("% edited elsewhere\n"),
-          "save next to the file: the opened file is not touched")
+    check((d / "other.bib").exists() and "Renamed2018" in f.read_text(), "-o: writes there, the opened file is not touched")
+    import shutil as _sh
+    _w = _sh.which
+    _sh.which = lambda name: None                 # bibtex not installed
+    try:
+        chk = server.export({"0": {"mode": "original"}})["check"]
+    finally:
+        _sh.which = _w
+    check(chk["available"] is False and chk["errors"] == [] and chk["ok"],
+          "no bibtex installed: the result is 'not checked', not an error (Save still works)")
     server.load("", "new.bib", None, str(d / "new.bib"))
     server.SESSION["n_new"] = 0
     server._append(resolve.stub("2301.01234").text("NEW1"), "added", new=True)

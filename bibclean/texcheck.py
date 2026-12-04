@@ -45,9 +45,10 @@ def run(bibtext, style=None, keys=("*",)):
     style = style or config.get("style")
     bst = find_bst(style)
     if not shutil.which("bibtex") or not bst:
-        return dict(ok=False, items=[], warnings=[],
-                    errors=[f"bibtex or {style}.bst not found (Ubuntu: apt install "
-                            f"texlive-bibtex-extra, or put {style}.bst into ~/.config/bibclean)"])
+        # not an error in the bibliography: callers save anyway and say it was not checked
+        return dict(ok=True, available=False, items=[], warnings=[], errors=[],
+                    missing=f"bibtex or {style}.bst not found (Ubuntu: apt install "
+                            f"texlive-bibtex-extra, or put {style}.bst into ~/.config/bibclean)")
     with tempfile.TemporaryDirectory(prefix="bibclean-") as d:
         dp = pathlib.Path(d)
         (dp / "x.bib").write_text(bibtext, encoding="utf-8")
@@ -60,7 +61,7 @@ def run(bibtext, style=None, keys=("*",)):
             subprocess.run(["bibtex", "-terse", "x"], cwd=d, capture_output=True,
                            timeout=30, env=env)
         except subprocess.TimeoutExpired:
-            return dict(ok=False, items=[], warnings=[], errors=["bibtex timed out"])
+            return dict(ok=False, available=True, items=[], warnings=[], errors=["bibtex timed out"])
         blg = (dp / "x.blg").read_text(encoding="utf-8", errors="replace") if (dp / "x.blg").exists() else ""
         bbl = (dp / "x.bbl").read_text(encoding="utf-8", errors="replace") if (dp / "x.bbl").exists() else ""
     warnings = [re.sub(r"\s+", " ", w).strip() for w in re.findall(r"^Warning--(.*)$", blg, re.M)]
@@ -69,7 +70,7 @@ def run(bibtext, style=None, keys=("*",)):
         errors.append(f"{m.group(1).strip()} (line {m.group(2)})")
     if "I couldn't open" in blg or ("error message" in blg and not errors):
         errors.append(blg.strip().splitlines()[-1] if blg.strip() else "bibtex failed")
-    return dict(ok=not errors, items=parse_bbl(bbl), warnings=warnings, errors=errors)
+    return dict(ok=not errors, available=True, items=parse_bbl(bbl), warnings=warnings, errors=errors)
 
 
 def parse_bbl(bbl):

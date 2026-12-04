@@ -4,5 +4,5 @@
   "housestyle": null,
   "style": "alphaurl",
   "port": 8765,
-  "in_place": false
+  "remember": true
 }

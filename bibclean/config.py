@@ -16,9 +16,6 @@ All keys are optional:
     port         default port of the UI (default: 8765)
     cache        lookup cache directory (default: ~/.cache/bibclean;
                  $BIBCLEAN_CACHE overrides it)
-    in_place     false: "Save" writes <name>.clean.bib next to the opened file
-                 instead of the file itself (default: the file itself, with
-                 the state before the session kept as <name>.bib.bak)
     remember     false: do not keep <name>.bibclean.json next to the file
                  (reviewed entries and the review in progress)
 """
@@ -31,7 +28,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 PATH = pathlib.Path(os.environ.get("BIBCLEAN_CONFIG",
                                    pathlib.Path.home() / ".config" / "bibclean" / "config.json"))
 DEFAULTS = dict(mailto="", hide_urls=[], housestyle=None, style="alphaurl",
-                port=8765, cache=None, in_place=True, remember=True)
+                port=8765, cache=None, remember=True)
+RETIRED = {"in_place"}             # accepted and ignored: Save always writes the opened file
 _conf = None
 
 
@@ -44,6 +42,8 @@ def load(reload=False):
                 d = json.loads(PATH.read_text(encoding="utf-8"))
             except ValueError as e:
                 raise SystemExit(f"{PATH}: not valid JSON ({e})")
+            for k in RETIRED & set(d):
+                d.pop(k)
             unknown = set(d) - set(DEFAULTS)
             if unknown:
                 raise SystemExit(f"{PATH}: unknown key(s) {', '.join(sorted(unknown))}; "
