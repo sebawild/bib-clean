@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bibclean</title>
+<style>
+:root{
+  --wi-bg:#F5EBD9; --wi-panel:#faf6ed; --wi-panel-2:#fcf9f3; --wi-controls:#ecddc5;
+  --wi-border:#b9a793; --wi-border-soft:#d4c5b4; --wi-border-strong:#9c866d;
+  --wi-ink:#46433A; --wi-ink-strong:#38362e; --wi-ink-soft:#6b675c; --wi-ink-faint:#8b8779;
+  --wi-accent:#902015; --wi-accent-dark:#6d180f; --wi-accent-soft:#c28577;
+  --wi-link:#821d13; --wi-pink:#fff0f0;
+  --st-active:#cc2f22; --st-examine:#b07d18; --st-queue:#2a6a63; --st-relax:#4a7c3f;
+  --st-inert:#b6b1a1; --st-inert-border:#8d897c;
+  --ui:system-ui,Ubuntu,"Segoe UI",Cantarell,"Noto Sans",sans-serif;
+  --mono:"Ubuntu Mono","DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace;
+  --print:"TeX Gyre Pagella",texgyrepagella,"Latin Modern Roman",Palatino,"Palatino Linotype",serif;
+  --wi-font-body:var(--ui); --wi-font-head:var(--ui); --wi-font-mono:var(--mono);
+  --k-same:var(--st-inert); --k-style:var(--st-queue); --k-added:var(--st-relax);
+  --k-changed:var(--st-active); --k-disputed:var(--st-examine); --k-question:var(--wi-accent);
+  --k-renamed:var(--wi-ink-soft); --k-removed:var(--wi-ink-soft);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--wi-bg);color:var(--wi-ink);font:15px/1.45 var(--ui);
+  display:grid;grid-template-rows:auto auto 1fr auto;}
+h1,h2,h3{font-family:var(--ui);color:var(--wi-accent);font-weight:600;margin:0}
+a{color:var(--wi-link)} a:hover{text-shadow:0 0 6px #e03b2b55}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--wi-controls);border:1px solid var(--wi-border);border-radius:4px;padding:.15em .7em;cursor:pointer}
+button:hover{border-color:var(--wi-border-strong)}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--wi-accent);outline-offset:2px}
+button.primary{background:var(--wi-accent);color:#fff;border-color:var(--wi-accent-dark)}
+kbd{font:12px var(--wi-font-mono);border:1px solid var(--wi-border);border-bottom-width:2px;border-radius:3px;
+  padding:0 .3em;background:var(--wi-panel-2);color:var(--wi-ink-soft)}
+code,.mono{font-family:var(--wi-font-mono);font-size:.82em}
+
+/* ---------- top bar */
+header{display:flex;gap:1rem;align-items:center;padding:.45rem 1rem;border-bottom:1px solid var(--wi-border-soft)}
+header h1{font:600 1.15rem var(--mono);letter-spacing:.02em}
+header .file{color:var(--wi-ink-soft);font-style:italic}
+header .spacer{flex:1}
+.progress{display:flex;align-items:center;gap:.5em;color:var(--wi-ink-soft);font-size:.9em}
+.progress .bar{width:9em;height:.45em;background:var(--wi-panel);border:1px solid var(--wi-border-soft);border-radius:3px;overflow:hidden}
+.progress .bar i{display:block;height:100%;background:var(--wi-accent-soft);width:0}
+
+/* ---------- layout */
+main{display:grid;grid-template-columns:minmax(14rem,19rem) 1fr;min-height:0}
+nav{border-right:1px solid var(--wi-border-soft);overflow:auto;min-height:0;background:var(--wi-panel-2)}
+.filters{position:sticky;top:0;background:var(--wi-panel-2);padding:.5rem .6rem;border-bottom:1px solid var(--wi-border-soft);
+  display:flex;flex-wrap:wrap;gap:.3rem;font-size:.85em;z-index:1}
+.filters button{padding:0 .5em;background:transparent}
+.filters button[aria-pressed=true]{background:var(--wi-controls);border-color:var(--wi-border-strong)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:.7rem 1fr auto;gap:.5rem;align-items:baseline;padding:.18rem .6rem;
+  cursor:pointer;border-left:3px solid transparent;font-size:.92em}
+.list li:hover{background:var(--wi-panel)}
+.list li.cur{background:var(--wi-panel);border-left-color:var(--wi-accent)}
+.list .dot{width:.6rem;height:.6rem;border-radius:2px;background:var(--k-same);align-self:center}
+.list .k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px/1.35 var(--mono)}
+.list .old{display:block;color:var(--wi-ink-faint);font-size:.82em;text-decoration:line-through}
+.list .dec{font-size:.85em;color:var(--wi-ink-faint)}
+.list li.s-pending .dot{background:transparent;border:1px dashed var(--st-inert-border)}
+.list li.s-error .dot{background:var(--wi-ink-strong)}
+.list .mk{font:600 11px var(--mono);color:var(--wi-accent);margin-left:.3em}
+.dups{border:1px solid var(--st-examine);background:var(--wi-panel);border-radius:5px;padding:.5rem .8rem;margin:.6rem 0 1rem}
+.dups p{margin:0 0 .3rem} .dups ul{margin:.2rem 0 .5rem;padding-left:1.2rem} .dups li{margin:.1rem 0}
+.dups .k{font-family:var(--mono)} .dups .why{display:inline;margin-left:.4em}
+.dups .acts{display:flex;flex-wrap:wrap;gap:.4rem}
+.report{font-size:.9em;max-height:16rem;overflow:auto;margin:.4rem 0}
+.report div{padding:.1rem 0;word-break:break-word} .report .okl::before{content:"\2713\00a0";color:var(--st-relax)}
+.report .bad::before{content:"\2717\00a0";color:var(--st-active)} .report .bad{color:var(--st-active)}
+.report .arg{font-family:var(--mono);font-size:.92em}
+.hint{color:var(--wi-ink-soft);font-size:.9em}
+.vers{border:1px solid var(--wi-border-soft);background:var(--wi-panel);border-radius:5px;padding:.45rem .8rem;margin:.6rem 0 1rem;font-size:.95em}
+.vers p{margin:.15rem 0} .vers ul{margin:.2rem 0 .4rem;padding-left:1.2rem} .vers li{margin:.25rem 0}
+.vers .k{font-family:var(--mono)} .vers blockquote{margin:.3rem 0;padding:.1rem .7rem;border-left:3px solid var(--wi-accent-soft);color:var(--wi-ink-soft);font-size:.92em}
+.vers .ev{display:inline-block;font-size:.72em;border-radius:3px;padding:0 .4em;color:#fff;background:var(--st-inert-border);margin-right:.3em}
+.vers .ev.stated{background:var(--k-added)} .vers .ev.same{background:var(--k-style)}
+.vers button{font-size:.9em;padding:0 .5em}
+
+section#detail{overflow:auto;min-height:0;padding:1rem 1.4rem 3rem}
+.empty{max-width:38rem;margin:3rem auto;text-align:left}
+.empty h2{font-size:1.6rem;margin-bottom:.5rem}
+.empty textarea{width:100%;height:12rem;font:13px var(--wi-font-mono);background:var(--wi-panel);
+  border:1px solid var(--wi-border);border-radius:5px;padding:.6rem}
+.drop{border:2px dashed var(--wi-border);border-radius:5px;padding:1.2rem;text-align:center;margin:1rem 0;color:var(--wi-ink-soft)}
+.drop.over{border-color:var(--wi-accent);background:var(--wi-pink)}
+
+/* ---------- entry head */
+.ehead{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem 1rem;margin-bottom:.3rem}
+.ehead h2{font:600 1.3rem var(--mono);word-break:break-all}
+.ehead .from{font-family:var(--mono)}
+.ehead .from{color:var(--wi-ink-faint);text-decoration:line-through;font-size:.95em}
+.ehead .type{font-family:var(--wi-font-mono);font-size:.85em}
+.ehead .decision{margin-left:auto;font-size:.9em}
+.how{color:var(--wi-ink-soft);font-size:.92em;margin:.1rem 0 .6rem}
+.sources{display:flex;flex-wrap:wrap;gap:.35rem;margin:.4rem 0 .8rem;font-size:.88em}
+.chip{display:inline-flex;gap:.35em;align-items:baseline;border:1px solid var(--wi-border-soft);border-radius:4px;
+  padding:0 .45em;background:var(--wi-panel)}
+.chip b{font:600 11px var(--wi-font-mono);color:var(--wi-ink-soft)}
+.chip .w{color:var(--wi-ink-faint);font-size:.85em}
+
+.note{border-left:3px solid var(--wi-border);padding:.1rem .7rem;margin:.35rem 0;color:var(--wi-ink-soft);font-size:.92em}
+.question{border:1px solid var(--wi-accent-soft);background:var(--wi-pink);border-radius:5px;padding:.6rem .8rem;margin:.6rem 0 1rem}
+.question.auto{background:var(--wi-panel);border-color:var(--wi-border-soft)}
+.question.focus{outline:2px solid var(--wi-accent);outline-offset:2px}
+.question p{margin:0 0 .4rem}
+.question .opts{display:flex;flex-direction:column;gap:.25rem;align-items:flex-start}
+.question button[aria-pressed=true]{background:var(--wi-accent);color:#fff}
+
+/* ---------- field table */
+table.fields{width:100%;border-collapse:collapse;font-size:.93em}
+table.fields th{font:normal .8em var(--ui);color:var(--wi-ink-faint);text-align:left;
+  padding:.2rem .4rem;border-bottom:1px solid var(--wi-border-soft)}
+table.fields td{padding:.32rem .4rem;vertical-align:top;border-bottom:1px solid var(--wi-border-soft)}
+table.fields tr{border-left:4px solid transparent}
+table.fields tr.cur{background:var(--wi-panel);outline:1px solid var(--wi-border)}
+table.fields td.f{white-space:nowrap;font:13.5px var(--mono);color:var(--wi-ink-soft);width:1%}
+table.fields td.f .ren{display:block;color:var(--wi-ink-faint);text-decoration:line-through}
+table.fields td.v{word-break:break-word;width:42%;font:13.5px/1.45 var(--mono);white-space:pre-wrap}
+table.fields td.v .why{font-family:var(--ui);white-space:normal}
+table.fields td.v.was{color:var(--wi-ink-soft);width:31%}
+table.fields td.v.now{width:39%;color:var(--wi-ink-strong)}
+.faint{color:var(--wi-ink-faint)}
+.rb{display:flex;gap:2px;margin-top:.25rem;opacity:.25} tr:hover .rb,tr.cur .rb{opacity:1}
+.rb button,.tools button,.keyline button{font-size:.78rem;padding:0 .4em;line-height:1.5}
+.tools{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.1rem 0 .7rem}
+.tools button[aria-pressed=true]{background:var(--wi-accent);color:#fff;border-color:var(--wi-accent-dark)}
+.tools button[aria-pressed=true] kbd{background:transparent;color:#fff;border-color:#ffffff88}
+.tools .spacer{flex:1}
+.keyline{color:var(--wi-ink-soft);font-size:.9em;margin:-.1rem 0 .5rem} .keyline code{font-size:.95em}
+#banner{background:var(--wi-pink);border-bottom:1px solid var(--wi-accent-soft);padding:.4rem 1rem;font-size:.92em;display:flex;gap:1rem;align-items:baseline}
+#banner[hidden]{display:none} #banner code{font-size:.9em;background:#fff;padding:0 .3em;border-radius:3px}
+#keysList label{display:block;padding:.1rem 0;font-family:var(--mono);font-size:.92em} #keysList{max-height:22rem}
+td.kind{width:1%;white-space:nowrap}
+.tag{display:inline-block;font-size:.72em;border-radius:3px;padding:0 .4em;color:#fff;background:var(--k-same);font-family:var(--wi-font-body)}
+.tag.style{background:var(--k-style)} .tag.added{background:var(--k-added)} .tag.changed{background:var(--k-changed)}
+.tag.disputed{background:var(--k-disputed)} .tag.renamed,.tag.removed{background:var(--k-renamed)}
+.tag.same,.tag.available{background:transparent;color:var(--wi-ink-faint);border:1px solid var(--wi-border-soft)}
+.tag.edited{background:var(--wi-ink-strong)} .tag.merged{background:var(--k-added)}
+.why{display:block;color:var(--wi-ink-faint);font-size:.82em;margin-top:.1rem}
+.removed-val{text-decoration:line-through;color:var(--wi-ink-faint)}
+ins{text-decoration:none;background:#d9e8cf;color:var(--wi-ink-strong);border-radius:2px}
+del{background:#f4d3cc;color:var(--wi-ink-soft);border-radius:2px}
+.v textarea{width:100%;font:13.5px var(--mono);min-height:3.2em;background:#fff;border:1px solid var(--wi-accent);border-radius:4px}
+
+/* the vote strip: one segment per source, width = weight */
+.strip{display:flex;height:.8rem;margin-top:.15rem;gap:1px;max-width:15rem}
+.strip span{flex:none;height:100%;border-radius:1px;position:relative}
+.strip span.g0{background:var(--wi-accent)}
+.strip span.g1{background:var(--st-inert)}
+.strip span.g2{background:var(--wi-border-soft)}
+.strip span.g3{background:repeating-linear-gradient(45deg,var(--wi-border-soft) 0 2px,transparent 2px 4px)}
+.strip span.file{box-shadow:inset 0 -3px 0 var(--wi-ink-strong)}
+.strip-legend{font-size:.75em;color:var(--wi-ink-faint);margin-top:.1rem}
+td.votes{width:16rem}
+.alts{font-size:.82em;color:var(--wi-ink-soft);margin-top:.15rem}
+.alts div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:16rem;font-family:var(--mono)}
+
+/* ---------- preview */
+.preview{margin-top:1.2rem;border-top:1px solid var(--wi-border-soft);padding-top:.6rem}
+.preview h3{font-size:1rem;margin-bottom:.3rem}
+.ref{background:#fff;border:1px solid var(--wi-border-soft);border-radius:5px;padding:.5rem .7rem;margin:.3rem 0;
+  font:16px/1.45 var(--print)}
+.ref .warn,.ref .err{font-family:var(--ui)}
+.ref .label{font-weight:bold;margin-right:.4em}
+.ref .when{float:right;font-size:.8em;color:var(--wi-ink-faint)}
+.warn{color:var(--st-examine);font-size:.88em}
+.err{color:var(--st-active);font-size:.88em}
+pre.bib{background:var(--wi-panel);border:1px solid var(--wi-border-soft);border-radius:5px;padding:.6rem;
+  font:13.5px/1.45 var(--mono);overflow:auto;white-space:pre-wrap}
+details summary{cursor:pointer;color:var(--wi-ink-soft)}
+
+/* ---------- footer, dialogs */
+footer{border-top:1px solid var(--wi-border-soft);padding:.3rem 1rem;font-size:.8em;color:var(--wi-ink-faint);
+  display:flex;flex-wrap:wrap;gap:.2rem 1.1rem}
+dialog{border:1px solid var(--wi-border);border-radius:5px;background:var(--wi-panel);color:var(--wi-ink);
+  max-width:46rem;width:92vw;padding:1rem 1.3rem}
+dialog::backdrop{background:#46433a66}
+dialog h2{font-size:1.3rem;margin-bottom:.5rem}
+dialog .row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.6rem 0;align-items:center}
+dialog textarea{width:100%;height:12rem;font:12px var(--wi-font-mono)}
+.help dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1rem;margin:0}
+.help dt{text-align:right}
+.toast{position:fixed;bottom:2.5rem;left:50%;transform:translateX(-50%);background:var(--wi-ink-strong);color:#fff;
+  padding:.3rem .9rem;border-radius:4px;font-size:.9em;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media (max-width:820px){
+  main{grid-template-columns:1fr} nav{max-height:30vh;border-right:0;border-bottom:1px solid var(--wi-border-soft)}
+  td.votes{display:none} table.fields td.v.was{display:none}
+}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>bibclean</h1>
+  <span class="file" id="fname"></span>
+  <span class="spacer"></span>
+  <span class="progress" id="progress" hidden><span class="bar"><i></i></span><span class="txt"></span></span>
+  <button id="addBtn" title="Add papers by DOI, arXiv id, URL or title (+)">Add…</button>
+  <button id="joinBtn" title="Join a second .bib file into this collection">Join…</button>
+  <button id="openBtn" title="Open another .bib file (replaces the collection)">Open…</button>
+  <button id="keysBtn" title="Rename citekeys: a separate, explicit step (K)">Keys…</button>
+  <button id="exportBtn" disabled title="Save with options: sort, download, unreviewed entries (E)">Export…</button>
+  <button id="quickSave" class="primary" disabled title="Write what you decided so far (s or Ctrl+S)">Save <kbd>s</kbd></button>
+  <button id="helpBtn" title="Keyboard shortcuts (?)">?</button>
+  <input type="file" id="fileInput" accept=".bib,.txt" hidden>
+  <input type="file" id="joinInput" accept=".bib,.txt" multiple hidden>
+</header>
+<div id="banner" hidden></div>
+<main>
+  <nav>
+    <div class="filters" id="filters"></div>
+    <ul class="list" id="list"></ul>
+  </nav>
+  <section id="detail"></section>
+</main>
+<footer id="keys">
+  <span><kbd>j</kbd>/<kbd>k</kbd> entry</span><span><kbd>n</kbd> next to review</span>
+  <span><kbd>↑</kbd>/<kbd>↓</kbd> field</span><span><kbd>0</kbd> your value</span>
+  <span><kbd>1</kbd>–<kbd>9</kbd> take from source</span><span><kbd>e</kbd> edit</span>
+  <span><kbd>d</kbd> drop field</span><span><kbd>u</kbd> undo field</span>
+  <span><kbd>a</kbd> accept entry</span><span><kbd>r</kbd> keep original</span>
+  <span><kbd>q</kbd>/<kbd>Esc</kbd> into/out of question</span><span><kbd>s</kbd> save</span><span><kbd>+</kbd> add papers</span>
+  <span><kbd>m</kbd> merge duplicates into this</span><span><kbd>v</kbd> find other version</span><span><kbd>?</kbd> all keys</span>
+</footer>
+
+<dialog id="exportDlg">
+  <h2>Export</h2>
+  <div id="exportSummary"></div>
+  <div class="row">
+    <label><input type="radio" name="unrev" value="original" checked> Unreviewed entries: keep original</label>
+    <label><input type="radio" name="unrev" value="final"> use the proposal</label>
+  </div>
+  <div class="row"><label><input type="checkbox" id="sortChk"> Sort entries by key</label></div>
+  <div class="row"><button id="buildBtn" class="primary">Build file</button>
+    <button id="dlBtn" disabled>Download .bib</button><button id="dlSedBtn" disabled>Download renames.sed</button>
+    <button id="saveBtn" disabled>Save</button><span class="spacer"></span>
+    <button id="closeExport">Close</button></div>
+  <div id="exportResult"></div>
+</dialog>
+
+<dialog id="addDlg">
+  <h2>Add papers</h2>
+  <p class="hint">One per line: a DOI or DOI link (ACM, Springer, LIPIcs, …), an arXiv id or link, a dblp or
+    Semantic Scholar link, another publisher page, or a full title. Pasted BibTeX entries work too.
+    Each paper is looked up like every other entry; you review it before it is written.</p>
+  <textarea id="addText" placeholder="10.4230/LIPIcs.ESA.2018.63&#10;https://arxiv.org/abs/1805.04154&#10;Nearly-optimal mergesorts: fast, practical sorting methods …"></textarea>
+  <div class="row"><button id="addGo" class="primary">Add (Ctrl+Enter)</button><span id="addBusy" class="hint"></span>
+    <span class="spacer"></span><button id="closeAdd">Close</button></div>
+  <div class="report" id="addReport"></div>
+</dialog>
+
+<dialog id="keysDlg">
+  <h2>Rename citekeys</h2>
+  <p class="hint">bibclean leaves citekeys alone. Renaming one breaks every <code>\cite</code> of it until your
+    <code>.tex</code> files are changed too, and bibclean does not touch those. If you rename here, the next save
+    writes the new keys and adds the renames to <code id="keysSed">renames.sed</code>, which you then run over
+    your sources yourself: <code>sed -i -E -f <span id="keysSed2">renames.sed</span> *.tex</code></p>
+  <p class="hint">Pattern: surnames of all authors plus year. Colliding keys get a, b, c.</p>
+  <div class="report" id="keysList"></div>
+  <div class="row"><button id="keysAll">Select all</button><button id="keysNone">Select none</button><span class="spacer"></span>
+    <button id="keysApply" class="primary">Apply</button><button id="keysClose">Cancel</button></div>
+</dialog>
+
+<dialog id="helpDlg" class="help">
+  <h2>Keys</h2>
+  <dl>
+    <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>next / previous entry</dd>
+    <dt><kbd>n</kbd> <kbd>N</kbd></dt><dd>next / previous entry that is not yet decided and has changes</dd>
+    <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>move between fields</dd>
+    <dt><kbd>0</kbd></dt><dd>keep your file’s value for this field</dd>
+    <dt><kbd>1</kbd>…<kbd>9</kbd></dt><dd>take this field from source <i>n</i> (numbers on the source chips); in a focused question: pick option <i>n</i></dd>
+    <dt><kbd>e</kbd> / <kbd>Enter</kbd></dt><dd>edit the field; <kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels</dd>
+    <dt><kbd>d</kbd></dt><dd>drop the field</dd>
+    <dt><kbd>u</kbd></dt><dd>back to the proposal for this field</dd>
+    <dt><kbd>q</kbd></dt><dd>focus the open question (then <kbd>1</kbd>…<kbd>9</kbd>, <kbd>Esc</kbd> leaves)</dd>
+    <dt><kbd>a</kbd></dt><dd>accept the entry as shown and go to the next</dd>
+    <dt><kbd>A</kbd></dt><dd>accept every entry with only formatting changes</dd>
+    <dt><kbd>r</kbd></dt><dd>keep this entry exactly as in your file</dd>
+    <dt><kbd>x</kbd></dt><dd>delete this entry from the output (again: take it back; this also undoes a merge)</dd>
+    <dt><kbd>+</kbd></dt><dd>add papers by DOI, arXiv id, link or title</dd>
+    <dt><kbd>m</kbd></dt><dd>duplicates: keep this entry, merge the others of its group into it
+      (fields this entry lacks are taken over; their keys are renamed to this one in renames.sed)</dd>
+    <dt><kbd>M</kbd></dt><dd>merge every group of entries with the same DOI / arXiv id, keeping the first of each</dd>
+    <dt><kbd>D</kbd></dt><dd>duplicates: these are different papers, stop flagging them</dd>
+    <dt><kbd>v</kbd></dt><dd>search for the other version of this paper (conference paper ↔ full paper); <kbd>V</kbd>: for all
+      conference and journal entries that have no link yet</dd>
+    <dt><kbd>l</kbd></dt><dd>duplicates: these are two versions of one paper, keep both and link them
+      (<code>conferencepaper</code> / <code>fullpaper</code> / <code>preprint</code> fields)</dd>
+    <dt><kbd>c</kbd></dt><dd>check an entry again that you reviewed earlier (✓✓)</dd>
+    <dt><kbd>b</kbd></dt><dd>show / hide the BibTeX text</dd>
+    <dt><kbd>s</kbd> / <kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>save: write what you decided so far (entries not decided stay as they are)</dd>
+    <dt><kbd>K</kbd></dt><dd>rename citekeys (never happens on its own)</dd>
+    <dt><kbd>E</kbd></dt><dd>export with options: sort, download, write the proposal for undecided entries</dd>
+  </dl>
+  <p class="note">Colors: <span class="tag style">style</span> formatting only, value agrees with the sources ·
+    <span class="tag added">added</span> new from sources · <span class="tag changed">changed</span> sources outvote your file ·
+    <span class="tag disputed">disputed</span> sources disagree, your value kept · <span class="tag renamed">renamed</span>/<span class="tag removed">removed</span> house rules.
+    The strip shows each source as a segment as wide as its weight; filled segments back the current value; the underlined segment is your file.</p>
+  <p class="note">Your decisions are saved as you go and survive a reload or restart, as long as the .bib file itself does not change.</p>
+  <div class="row"><button onclick="helpDlg.close()">Close</button><span class="spacer"></span>
+    <button onclick="forgetReview()">Forget the review in progress and start over</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ORDER = ["title","author","editor","booktitle","journal","series","volume","number","pages","chapter",
+  "edition","publisher","organization","institution","school","address","howpublished","type","year","note",
+  "doi","eprint","url"];
+const KIND_RANK = {same:0, available:0, style:1, renamed:2, removed:2, added:3, changed:4, disputed:5, edited:3};
+const ST = {entries:[], res:{}, state:{}, cur:-1, row:0, filter:"all", qfocus:false, showBib:false,
+            pending:new Set(), done:0, total:0, save:null, export:null, keys:{},
+            queue:[], workers:0, dupOf:{}, notDup:[], notes:[], status:null, embedded:false,
+            links:[], ver:{}, verBusy:new Set(), restore:null};
+const LINKF = {conferencepaper:"conf", fullpaper:"full", preprint:"pre"};
+const ROLEF = {conf:"conferencepaper", full:"fullpaper", pre:"preprint"};
+const ROLEL = {conf:"conference paper", full:"full paper", pre:"preprint"};
+
+// ------------------------------------------------------------- utilities
+async function api(path, body){
+  const r = await fetch(path, {method: body ? "POST" : "GET",
+    headers:{"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+let toastT;
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),1800); }
+const inner = v => (v && v.startsWith("{") && v.endsWith("}")) ? v.slice(1,-1) : v;
+
+// word diff: LCS over tokens, small inputs only
+function tokens(s){ return (s||"").match(/\s+|[\p{L}\p{N}]+|[^\s\p{L}\p{N}]/gu) || []; }
+function wdiff(a, b){
+  a = a ?? ""; b = b ?? "";
+  if (a === b) return esc(b);
+  const A = tokens(a), B = tokens(b), n=A.length, m=B.length;
+  if (n*m > 250000) return `<del>${esc(a)}</del> <ins>${esc(b)}</ins>`;
+  const L = Array.from({length:n+1}, () => new Uint16Array(m+1));
+  for (let i=n-1;i>=0;i--) for (let j=m-1;j>=0;j--)
+    L[i][j] = A[i]===B[j] ? L[i+1][j+1]+1 : Math.max(L[i+1][j], L[i][j+1]);
+  const words = A.filter(t => /\S/.test(t)).length + B.filter(t => /\S/.test(t)).length;
+  let common = 0; { let i=0,j=0; while(i<n&&j<m){ if(A[i]===B[j]){ if(/\S/.test(A[i])) common+=2; i++; j++; } else if (L[i+1][j]>=L[i][j+1]) i++; else j++; } }
+  if (words && common/words < 0.5) return `<del>${esc(a)}</del> <ins>${esc(b)}</ins>`;
+  let i=0,j=0,out="",dl="",il="";
+  const flush=()=>{ if(dl) out+=`<del>${esc(dl)}</del>`; if(dl&&il) out+="\u200a"; if(il) out+=`<ins>${esc(il)}</ins>`; dl=il=""; };
+  while(i<n && j<m){
+    if (A[i]===B[j]){ flush(); out+=esc(A[i]); i++; j++; }
+    else if (L[i+1][j] >= L[i][j+1]) dl+=A[i++]; else il+=B[j++];
+  }
+  while(i<n) dl+=A[i++]; while(j<m) il+=B[j++]; flush();
+  return out;
+}
+
+// --------------------------------------------------------------- loading
+async function boot(){
+  try {
+    const s = await api("/api/session");
+    ST.status = s;
+    if (s.loaded) return start(s);
+  } catch(e){ /* server not reachable */ }
+  setChrome(); showEmpty();
+}
+function showEmpty(){
+  $("#detail").innerHTML = `<div class="empty">
+    <h2>Clean a .bib file, or start a collection</h2>
+    <p>Each entry is looked up on dblp, Crossref/DataCite (doi.org), OpenAlex, Semantic Scholar and arXiv.
+    You get a proposal per entry with the evidence behind every field; nothing changes unless you accept it.
+    Your file is never overwritten.</p>
+    <div class="drop" id="drop">Drop a .bib file here, <a href="#" id="pick">choose one</a>, or paste below.</div>
+    <textarea id="paste" placeholder="@article{...}"></textarea>
+    <p><button class="primary" id="pasteGo">Use pasted text</button>
+      <button id="emptyAdd">Start empty: add papers by DOI, arXiv id, link or title…</button></p>
+    ${ST.status && !ST.status.bibtex ? `<p class="warn">bibtex or alphaurl.bst was not found, so previews are off
+      (Ubuntu: <code>apt install texlive-bibtex-extra</code>).</p>` : ""}
+  </div>`;
+  $("#pick").onclick = e => { e.preventDefault(); $("#fileInput").click(); };
+  $("#pasteGo").onclick = () => loadText($("#paste").value, "pasted.bib");
+  $("#emptyAdd").onclick = openAdd;
+  const d = $("#drop");
+  d.ondragover = e => { e.preventDefault(); d.classList.add("over"); };
+  d.ondragleave = () => d.classList.remove("over");
+  d.ondrop = e => { e.preventDefault(); d.classList.remove("over"); readFile(e.dataTransfer.files[0]); };
+}
+function readFile(f){ if(!f) return; f.text().then(t => loadText(t, f.name)); }
+async function loadText(text, name){
+  if (!text.trim()) return toast("Nothing to load");
+  start(await api("/api/load", {text, name}));
+}
+function setChrome(s){
+  s = s || ST.status || {};
+  ST.embedded = !!s.embedded;
+  $("#addBtn").hidden = $("#joinBtn").hidden = $("#openBtn").hidden = $("#keysBtn").hidden = ST.embedded;      // embedded in another tool: its data is the file
+}
+function start(s, cur){
+  ST.entries = []; ST.res = {}; ST.state = {}; ST.done = 0; ST.total = 0; ST.keys = {}; ST.cur = -1;
+  ST.queue = []; ST.dupOf = {}; ST.status = s; ST.links = []; ST.ver = {};
+  ST.notDup = (s.not_dup || []).map(p => [...p]);
+  ST.restore = s.resumed && s.resumed.state ? s.resumed.state : null;      // the review in progress
+  if (ST.restore){ ST.notDup = ST.restore.notDup || ST.notDup; }
+  $("#exportBtn").disabled = false; $("#quickSave").disabled = false;
+  setChrome(s);
+  extend(s, true, false, cur);
+  const uniq = ps => [...new Map(ps.map(p => [[...p].sort((x, y) => x - y).join("-"), p])).values()];
+  ST.notDup = uniq(ST.notDup);
+  ST.baseNotDup = JSON.stringify(ST.restore ? (s.not_dup || []) : ST.notDup);     // what the file itself implies
+  if (ST.restore){
+    if (ST.restore.links) ST.links = ST.restore.links.filter(l => ST.entries[l.a] && ST.entries[l.b]);
+    if (!s.resumed.quiet) toast(`Continuing your review of ${s.resumed.saved ? s.resumed.saved.replace("T", " ") : "last time"}`);
+  } else if (s.junk && s.junk.length) toast(`${s.junk.length} unparseable block(s) kept verbatim`);
+  renderList();
+}
+// take over the server's view of the collection; entries we do not know yet are new
+function extend(s, first, stay, cur){
+  const from = ST.entries.length;
+  ST.save = s.save; ST.notes = s.notes || [];
+  $("#saveBtn").textContent = s.save ? s.save.label : "Save";
+  $("#fname").textContent = s.name || "";
+  for (const e of s.entries.slice(from)){
+    ST.entries.push(e);
+    const sv = ST.restore && ST.restore.entries && ST.restore.entries[e.idx];
+    const skip = e.reviewed && !s.recheck && !sv;        // you decided on it, and it has not changed
+    ST.state[e.idx] = sv ? {decision: sv.decision, keep: true, ...(sv.mergedInto != null ? {mergedInto: sv.mergedInto} : {})}
+                    : {decision: e.dup_of != null ? "drop" : skip ? "original" : "pending", reviewed: !!skip};
+    if (e.dup_of == null && !skip){ ST.queue.push(e.idx); ST.total++; }
+  }
+  // links between versions that the file already records
+  for (const e of s.entries.slice(from)) for (const l of e.links || []){
+    if (l.idx == null || l.idx === e.idx || linkOf(e.idx, l.idx)) continue;
+    const back = (ST.entries[l.idx].links || []).find(x => x.idx === e.idx);
+    ST.links.push({a: e.idx, b: l.idx, ra: back ? back.role : null, rb: l.role, file: true});
+    ST.notDup.push([e.idx, l.idx]);
+  }
+  renderFilters(); renderList();
+  if (first) go(cur != null && ST.entries[cur] ? cur : 0); else if (ST.entries.length > from && !stay) go(from);
+  if (ST.cur < 0) renderDetail();
+  $("#progress").hidden = false; progress();
+  pump(); refreshDups();
+}
+
+// ---------------------------------------------------------- analysis queue
+function pump(){
+  const worker = async () => {
+    ST.workers++;
+    try {
+      while (ST.queue.length){
+        // the entry on screen jumps the queue
+        let k = ST.queue.indexOf(ST.cur); if (k < 0) k = 0;
+        const idx = ST.queue.splice(k,1)[0];
+        const sv = ST.restore && ST.restore.entries && ST.restore.entries[idx];
+        await analyze(idx, sv && !sv.used && sv.choice ? sv.choice : undefined, true);
+      }
+    } finally { ST.workers--; }
+  };
+  while (ST.workers < 3 && ST.queue.length > ST.workers) worker();
+}
+async function analyze(idx, choice, count){
+  ST.pending.add(idx);
+  try {
+    const pre = count && ST.preres && ST.preres[idx];          // carried over a save: no need to ask again
+    const r = pre || await api("/api/analyze", {idx, choice});
+    if (pre) delete ST.preres[idx];
+    ST.res[idx] = r;
+    initState(idx, r, choice);
+    await refreshKey(idx);
+    // a reviewed entry that was looked up again: quiet unless the sources say something new
+    const e = ST.entries[idx], st = ST.state[idx];
+    if (e.reviewed && st.recheck !== "done" && st.decision === "pending"){
+      st.recheck = "done";
+      if (r.proposal_fp === e.reviewed.seen || r.status === "same"){
+        st.decision = "original"; st.reviewed = true; st.nothingNew = true;
+        if (r.proposal_fp !== e.reviewed.seen) api("/api/seen", {idx, seen: r.proposal_fp}).catch(() => {});
+      } else st.newSinceReview = true;
+    }
+  } catch(e){
+    ST.res[idx] = {error: e.message};
+  } finally {
+    ST.pending.delete(idx);
+    if (!choice || count) ST.done++;
+    progress(); renderListItem(idx);
+    if (idx === ST.cur) renderDetail();
+    else if (ST.cur >= 0 && linkOf(ST.cur, idx)){ const sc = $("#detail").scrollTop; renderDetail(); $("#detail").scrollTop = sc; }
+    refreshDups();
+  }
+}
+function progress(){
+  const p = $("#progress"), n = ST.total || 1;
+  p.querySelector("i").style.width = (100*ST.done/n) + "%";
+  p.querySelector(".txt").textContent = ST.done < n ? `${ST.done}/${n} looked up` : `${n} looked up`;
+}
+function initState(idx, r, choice){
+  const prev = ST.state[idx] || {};
+  const resolved = new Set((ST.entries[idx].links || []).filter(l => l.idx != null).map(l => ROLEF[l.role]));
+  const rows = r.rows.filter(row => !resolved.has(row.out.toLowerCase())).map(row => ({...row, cur: row.prop, src: "proposal"}));
+  const answered = prev.answered || {};
+  // answered questions stay answered (and visible) across re-lookups
+  for (const [qid, a] of Object.entries(answered)){
+    const q = r.questions.find(x => x.id === qid);
+    if (q){ q.applied = a.o; q.auto = true; } else r.questions.push({...a.q, applied: a.o, auto: true});
+  }
+  r.status = recomputeStatus(r);
+  ST.state[idx] = {decision: prev.keep ? prev.decision : prev.decision === "drop" ? "drop" : "pending", choice: choice || prev.choice || null,
+                   answered, type: r.proposal.type, key: r.proposal.key, keyAuto: true, rows,
+                   rename: !!prev.rename};          // citekeys change only when you say so
+  if (prev.recheck) ST.state[idx].recheck = prev.recheck;
+  const sv = ST.restore && ST.restore.entries && ST.restore.entries[idx];
+  if (sv && !sv.used){                                    // what you had edited before the reload
+    sv.used = true;
+    const st = ST.state[idx];
+    if (sv.answered){ st.answered = sv.answered; for (const [qid, a] of Object.entries(sv.answered)){
+      const q = r.questions.find(x => x.id === qid); if (q){ q.applied = a.o; q.auto = true; } }
+      r.status = recomputeStatus(r); }
+    if (sv.keyAuto === false){ st.key = sv.key; st.keyAuto = false; }
+    if (sv.rename) st.rename = true;
+    for (const o of sv.rows || []){
+      const row = st.rows.find(x => x.out.toLowerCase() === o.out.toLowerCase());
+      if (row){ row.cur = o.cur; row.src = o.src; }
+      else if (o.cur != null) st.rows.push({field: o.out.toLowerCase(), out: o.out, orig_name: null, orig: null, prop: null,
+                                            cur: o.cur, kind: "added", conf: null, reason: "", groups: [], src: o.src});
+    }
+  }
+  if (prev.mergedInto != null) ST.state[idx].mergedInto = prev.mergedInto;
+  applyMerges(idx);                                       // entries merged into this one
+  if (prev.mergedInto != null && ST.state[prev.mergedInto].rows) applyMerges(prev.mergedInto);
+}
+
+// ------------------------------------------------- remembering the review
+let saveT;
+function scheduleSave(){ if (!ST.status || !ST.status.memory || ST.embedded) return; clearTimeout(saveT); saveT = setTimeout(saveState, 1200); }
+function entryBlob(idx){
+  const e = ST.entries[idx], st = ST.state[idx];
+  const rows = (st.rows || []).filter(r => r.src !== "proposal" && !r.mergedNew && !r.mergedSet).map(r => ({out: r.out, cur: r.cur, src: r.src}));
+  const o = {decision: st.reviewed ? "pending" : st.decision};
+  if (st.mergedInto != null) o.mergedInto = st.mergedInto;
+  if (st.choice) o.choice = st.choice;
+  if (st.answered && Object.keys(st.answered).length) o.answered = st.answered;
+  if (st.keyAuto === false){ o.key = st.key; o.keyAuto = false; }
+  if (st.rename) o.rename = true;
+  if (rows.length) o.rows = rows;
+  const dflt = e.dup_of != null ? "drop" : "pending";
+  return (o.decision !== dflt || Object.keys(o).length > 1) ? o : null;
+}
+function saveState(){
+  const entries = {};
+  let n = 0;
+  for (const e of ST.entries){
+    const st = ST.state[e.idx], sv = ST.restore && ST.restore.entries && ST.restore.entries[e.idx];
+    if (!st.rows && sv && !sv.used){ entries[e.idx] = {...sv}; n++; continue; }     // not looked up yet: keep what was saved
+    const o = entryBlob(e.idx);
+    if (o){ entries[e.idx] = o; n++; }
+  }
+  const touched = n || ST.links.some(l => !l.file) || ST.entries.some(e => e.new) || JSON.stringify(ST.notDup) !== ST.baseNotDup
+    || new Set(ST.entries.map(e => e.origin)).size > 1;
+  api("/api/state", {state: touched ? {entries, links: ST.links, notDup: ST.notDup} : null}).catch(() => {});
+}
+async function forgetReview(){
+  await api("/api/state", {state: null, reset: true});
+  location.reload();
+}
+function recheck(idx){
+  const st = ST.state[idx], e = ST.entries[idx];
+  if (!st.reviewed) return toast("This entry is being reviewed anyway");
+  st.reviewed = false; st.decision = "pending"; st.recheck = "asked"; st.nothingNew = false;
+  if (ST.res[idx]){ renderListItem(idx); return renderDetail(); }
+  ST.queue.unshift(idx); ST.total++; renderListItem(idx); renderDetail(); pump();
+}
+
+// ------------------------------------------------------------- duplicates
+// The server groups entries by DOI / arXiv id / title; what the lookups found
+// refines what the entries themselves say.
+let dupT;
+function refreshDups(){ clearTimeout(dupT); dupT = setTimeout(loadDups, 350); }
+const curVal = (idx, out) => { const st = ST.state[idx]; const r = st.rows && st.rows.find(x => x.out.toLowerCase() === out && x.cur); return r ? inner(r.cur) : null; };
+async function loadDups(){
+  if (!ST.entries.length) return;
+  const found = {}, excluded = [];
+  for (const e of ST.entries){
+    const st = ST.state[e.idx], r = ST.res[e.idx];
+    if (e.dup_of != null || st.decision === "drop"){ excluded.push(e.idx); continue; }
+    if (r && !r.error && st.rows)
+      found[e.idx] = {doi: curVal(e.idx, "doi") || (r.target && r.target.doi), arxiv: curVal(e.idx, "eprint") || (r.target && r.target.arxiv),
+                      preprint: !!(r.target && r.target.preprint), title: curVal(e.idx, "title")};
+  }
+  let g;
+  try { g = (await api("/api/dups", {found, excluded, not_dup: ST.notDup})).groups; } catch(e){ return; }
+  const before = JSON.stringify(ST.dupOf);
+  ST.dupOf = {};
+  for (const grp of g) for (const i of grp.members) ST.dupOf[i] = grp;
+  if (JSON.stringify(ST.dupOf) !== before){
+    renderFilters();
+    if (ST.filter === "dups") renderList(); else ST.entries.forEach(e => renderListItem(e.idx));
+    if (ST.cur >= 0 && !document.querySelector("#detail textarea")) {
+      const sc = $("#detail").scrollTop; renderDetail(); $("#detail").scrollTop = sc; }
+  }
+}
+// ---------------------------------------------------------------- versions
+// A link says: a and b are versions of one paper; ra / rb are their roles
+// (conf, full, pre). Written as fields on both entries at export.
+const alive = i => { let n = 0; while (ST.state[i].mergedInto != null && n++ < 20) i = ST.state[i].mergedInto; return ST.state[i].decision === "drop" ? null : i; };
+function linkOf(i, j){ return ST.links.find(l => (l.a===i && l.b===j) || (l.a===j && l.b===i)); }
+function linksOf(idx){
+  const out = [];
+  for (const l of ST.links){
+    const a = alive(l.a), b = alive(l.b);
+    if (a == null || b == null || a === b) continue;
+    if (a === idx) out.push({other: b, role: l.rb || roleOf(b), mine: l.ra || roleOf(a), l});
+    else if (b === idx) out.push({other: a, role: l.ra || roleOf(a), mine: l.rb || roleOf(b), l});
+  }
+  return out;
+}
+function roleOf(idx){
+  const st = ST.state[idx], e = ST.entries[idx], r = ST.res[idx];
+  if (r && r.target && r.target.preprint) return "pre";
+  const t = ((st && st.type) || e.type || "").toLowerCase();
+  if (t === "article") return "full";
+  if (t === "inproceedings" || t === "incollection" || t === "conference") return "conf";
+  return e.sig.preprint ? "pre" : null;
+}
+const yearOf = idx => +(curVal(idx, "year") || ST.entries[idx].sig.year || 0);
+function linkFields(idx, keys){
+  const f = {};
+  for (const x of linksOf(idx)){
+    if (!x.role) continue;
+    const k = keys[x.other] ?? ST.entries[x.other].key;
+    (f[ROLEF[x.role]] = f[ROLEF[x.role]] || []).push(k);
+  }
+  const out = {}; for (const [n, v] of Object.entries(f)) out[n] = [...new Set(v)].join(", ");
+  return out;
+}
+function link(i, j, ri, rj, quiet){
+  if (i === j || linkOf(i, j)) return false;
+  ri = ri || roleOf(i); rj = rj || roleOf(j);
+  let guessed = false;
+  if (!ri || !rj || ri === rj){
+    if (ri === "pre" || rj === "pre" || (!ri && !rj) || ri === rj){
+      // two entries of the same kind: the earlier one is the conference paper
+      const first = yearOf(i) <= yearOf(j) ? i : j;
+      if (ri !== "pre" || rj !== "pre"){ ri = first === i ? "conf" : "full"; rj = first === i ? "full" : "conf"; guessed = true; }
+    } else if (!ri) ri = rj === "full" ? "conf" : "full";
+    else if (!rj) rj = ri === "full" ? "conf" : "full";
+  }
+  ST.links.push({a: i, b: j, ra: ri, rb: rj});
+  ST.notDup.push([i, j]);
+  for (const k of [i, j]) if (ST.state[k].decision === "final") ST.state[k].decision = "pending";
+  if (!quiet) toast(`Linked: ${keyShown(i)} is the ${ROLEL[ri]}, ${keyShown(j)} the ${ROLEL[rj]}` + (guessed ? " (guessed from the years; swap if wrong)" : ""));
+  renderListItem(i); renderListItem(j); refreshDups(); renderFilters();
+  return true;
+}
+function unlink(l){ ST.links = ST.links.filter(x => x !== l); ST.notDup = ST.notDup.filter(p => !((p[0]===l.a&&p[1]===l.b)||(p[0]===l.b&&p[1]===l.a)));
+  renderListItem(l.a); renderListItem(l.b); refreshDups(); renderFilters(); renderDetail(); }
+function swapRoles(l){ const a = l.ra || roleOf(l.a), b = l.rb || roleOf(l.b); l.ra = b; l.rb = a; renderDetail(); schedulePreview(); }
+const keyShown = i => finalKeys()[i] ?? (ST.entries[i].new && ST.state[i].rows ? ST.state[i].key : ST.entries[i].key);
+function inCollection(doi){
+  if (!doi) return null;
+  const d = doi.toLowerCase();
+  for (const e of ST.entries){
+    if (alive(e.idx) !== e.idx) continue;
+    const r = ST.res[e.idx];
+    const mine = (curVal(e.idx, "doi") || (r && r.target && r.target.doi) || e.sig.doi || "").toLowerCase();
+    if (mine === d) return e.idx;
+  }
+  return null;
+}
+async function findVersions(idx, quiet){
+  const st = ST.state[idx], r = ST.res[idx];
+  if (!st.rows || !r || r.error){ if (!quiet) toast("Still being looked up"); return; }
+  const doi = curVal(idx, "doi") || (r.target && r.target.doi);
+  if (!doi && !curVal(idx, "title")){ if (!quiet) toast("Needs a DOI or a title"); return; }
+  ST.verBusy.add(idx); if (idx === ST.cur && !quiet) renderDetail();
+  try {
+    const v = await api("/api/versions", {doi, title: curVal(idx, "title") || "", author: curVal(idx, "author") || "",
+                                          type: st.type, arxiv: curVal(idx, "eprint") || (r.target && r.target.arxiv)});
+    ST.ver[idx] = v;
+    // where it is clear, and the other version is already here: link right away
+    for (const c of v.candidates){
+      const j = inCollection(c.doi);
+      if (j != null && j !== idx && c.evidence === "stated" && c.role && !linkOf(idx, j)){ link(idx, j, null, c.role, true); c.auto = true; }
+    }
+  } catch(e){ ST.ver[idx] = {error: e.message, markers: [], candidates: [], notes: []}; }
+  finally { ST.verBusy.delete(idx); renderListItem(idx); renderFilters(); if (idx === ST.cur) { const sc = $("#detail").scrollTop; renderDetail(); $("#detail").scrollTop = sc; } }
+}
+async function findAllVersions(){
+  const ids = ST.entries.map(e => e.idx).filter(i => alive(i) === i && ST.state[i].rows && ["conf","full"].includes(roleOf(i))
+    && !linksOf(i).some(x => x.role !== "pre") && !ST.ver[i]);
+  if (!ids.length) return toast("Nothing to search: every conference / journal entry is linked or was searched");
+  toast(`Searching the other version of ${ids.length} entries…`);
+  let k = 0; const work = async () => { while (k < ids.length) await findVersions(ids[k++], true); };
+  await Promise.all([work(), work()]);
+  const found = ids.filter(i => ST.ver[i] && ST.ver[i].candidates.length).length;
+  toast(`Other versions: candidates for ${found} of ${ids.length} entries (filter “Versions”)`);
+}
+async function addAndLink(idx, ci){
+  const c = ST.ver[idx].candidates[ci];
+  try {
+    const s = await api("/api/add", {text: c.doi || c.uri});
+    const rep = s.report[0];
+    if (!rep || rep.error) return toast(rep ? rep.error : "Could not add it");
+    extend(s, false, true);
+    link(idx, rep.idx, null, c.role, true);
+    go(idx); toast("Added and linked; the new entry is being looked up");
+  } catch(e){ toast(e.message); }
+}
+function versHtml(idx){
+  const ls = linksOf(idx), v = ST.ver[idx], busy = ST.verBusy.has(idx);
+  const role = roleOf(idx);
+  if (!ls.length && !v && !busy && !["conf","full"].includes(role)) return "";
+  let h = `<div class="vers">`;
+  if (ls.length) h += `<p><b>Versions of this paper</b></p><ul>` + ls.map((x, n) =>
+      `<li>${x.role ? esc(ROLEL[x.role]) : "other version"}: <a href="#" data-go="${x.other}" class="k">#${x.other+1} ${esc(keyShown(x.other))}</a>
+       <span class="hint">(this entry: ${esc(ROLEL[x.mine] || "?")})</span>
+       <button data-swap="${n}" title="The other way round">swap</button> <button data-unlink="${n}">unlink</button></li>`).join("") + `</ul>`;
+  if (busy) h += `<p class="hint">Searching for the other version…</p>`;
+  else if (v){
+    if (v.error) h += `<p class="err">${esc(v.error)}</p>`;
+    for (const m of v.markers) h += `<blockquote>${esc(m.text.length > 420 ? m.text.slice(0, 420) + "…" : m.text)} <a href="${esc(m.url)}" target="_blank">${esc(m.source)}</a></blockquote>`;
+    const cs = v.candidates.map((c, ci) => ({c, ci, j: inCollection(c.doi)})).filter(x => x.j == null || !linkOf(idx, x.j));
+    if (cs.length) h += `<p>${ls.length ? "Further candidates" : "<b>Other version?</b>"}</p><ul>` + cs.map(({c, ci, j}) =>
+      `<li><span class="ev ${c.evidence}">${c.evidence === "stated" ? "stated" : c.evidence === "same" ? "same title + authors" : "similar"}</span>
+        ${c.role ? `<b>${esc(ROLEL[c.role])}</b>: ` : ""}${esc(c.title)}. ${esc(c.venue || "")} ${esc(c.year || "")}
+        ${c.doi ? `<a href="https://doi.org/${esc(c.doi)}" target="_blank" class="k">${esc(c.doi)}</a>` : ""}
+        <span class="hint">— ${esc(c.why)}</span><br>
+        ${j != null ? `<button data-vlink="${ci}">Link with #${j+1} ${esc(keyShown(j))}</button>` : `<button data-vadd="${ci}">Add it and link</button>`}</li>`).join("") + `</ul>`;
+    else if (!ls.length && !v.error) h += `<p class="hint">No other version found.</p>`;
+    for (const n of v.notes) h += `<p class="hint">${esc(n)}</p>`;
+  }
+  if (!busy) h += `<p><button data-act="versions"><kbd>v</kbd> ${v ? "Search again" : `Search for the ${role === "full" ? "conference paper" : role === "conf" ? "full paper" : "other version"}`}</button></p>`;
+  return h + `</div>`;
+}
+
+const slot = n => ({urlhidden:"url", monthhidden:"month"}[n.toLowerCase()] || n.toLowerCase());
+// rebuild what entry k has taken over from the entries merged into it
+function applyMerges(k){
+  const st = ST.state[k]; if (!st || !st.rows) return;
+  st.rows = st.rows.filter(r => !r.mergedNew);
+  for (const r of st.rows) if (r.mergedSet){ r.cur = r.prop; r.src = "proposal"; delete r.mergedSet; }
+  for (const e of ST.entries){
+    const so = ST.state[e.idx];
+    if (so.mergedInto !== k || !so.rows) continue;
+    const from = `entry ${e.new ? so.key : e.key} (merged)`;
+    for (const r of so.rows){
+      if (r.cur == null) continue;
+      const kr = st.rows.find(x => slot(x.out) === slot(r.out));
+      let out = r.out;
+      if (slot(out) === "url" && st.rows.some(x => x.out.toLowerCase() === "doi" && x.cur)) out = "urlHidden";
+      if (!kr) st.rows.push({field: out.toLowerCase(), out, orig_name: null, orig: null, prop: null, cur: r.cur,
+                             kind: "added", conf: null, reason: "", groups: [], src: from, mergedNew: true});
+      else if (kr.cur == null && kr.kind !== "removed" && kr.src === "proposal"){ kr.cur = r.cur; kr.src = from; kr.mergedSet = true; }
+    }
+  }
+}
+function others(idx){ const g = ST.dupOf[idx]; return g ? g.members.filter(i => i !== idx) : []; }
+async function mergeInto(k, ids, quiet){
+  ids = ids.filter(i => i !== k && ST.state[i].decision !== "drop");
+  if (!ids.length) return 0;
+  if (!ST.state[k].rows || ids.some(i => !ST.state[i].rows)){ if (!quiet) toast("Still being looked up; try again in a moment"); return 0; }
+  for (const i of ids){ ST.state[i].decision = "drop"; ST.state[i].mergedInto = k; }
+  applyMerges(k);
+  if (ST.state[k].decision === "final") ST.state[k].decision = "pending";
+  await refreshKey(k);
+  ids.concat(k).forEach(i => renderListItem(i));
+  if (!quiet){ renderDetail(); toast(`Merged ${ids.length} entr${ids.length===1?"y":"ies"} into ${ST.state[k].key}`); }
+  refreshDups();
+  return ids.length;
+}
+async function mergeAllSure(){
+  const seen = new Set(); let n = 0, g = 0;
+  for (const grp of Object.values(ST.dupOf)){
+    if (seen.has(grp) || grp.kind !== "id") continue;
+    seen.add(grp);
+    const m = await mergeInto(grp.members[0], grp.members.slice(1), true);
+    if (m){ n += m; g++; }
+  }
+  renderDetail();
+  toast(n ? `Merged ${n} duplicate(s) in ${g} group(s), keeping the first of each` : "No groups with the same DOI / arXiv id to merge");
+}
+function notDuplicates(){
+  const o = others(ST.cur); if (!o.length) return;
+  for (const i of o) ST.notDup.push([ST.cur, i]);
+  toast("Not flagged as duplicates any more"); refreshDups();
+}
+function dupHtml(idx){
+  const g = ST.dupOf[idx]; if (!g) return "";
+  const why = i => { const l = g.links.find(l => (l.a===idx && l.b===i) || (l.b===idx && l.a===i)); return l ? l.why : "linked through the others"; };
+  const sure = g.kind === "id";
+  return `<div class="dups"><p><b>${sure ? "Duplicate" : "Possible duplicate"}${g.members.length>2?"s":""}</b> of this entry:</p><ul>` +
+    others(idx).map(i => `<li><a href="#" data-go="${i}" class="k">#${i+1} ${esc(ST.entries[i].new && ST.state[i].rows ? ST.state[i].key : ST.entries[i].key)}</a><span class="why">${esc(why(i))}</span></li>`).join("") +
+    `</ul><div class="acts"><button data-act="merge"><kbd>m</kbd> Keep this one, merge the other${g.members.length>2?"s":""} into it</button>
+     <button data-act="drop"><kbd>x</kbd> Remove this one</button>
+     ${sure ? "" : `<button data-act="linkdups"><kbd>l</kbd> Two versions: keep both, link them</button>`}
+     <button data-act="notdup"><kbd>D</kbd> Different papers</button></div>
+     ${sure ? "" : `<p class="hint" style="margin:.4rem 0 0">Keep both if you cite both versions on purpose.</p>`}</div>`;
+}
+
+// -------------------------------------------------------- keys & collisions
+async function refreshKey(idx){
+  const st = ST.state[idx];
+  if (!st.rows || !st.keyAuto) return;
+  const a = st.rows.find(r => r.out === "author" && r.cur), y = st.rows.find(r => r.out === "year" && r.cur);
+  if (!a) { st.key = ST.entries[idx].key; return; }
+  st.key = (await api("/api/key", {author: a.cur, year: y ? y.cur : ""})).key || ST.entries[idx].key;
+}
+// final keys with a/b/c suffixes where proposals collide (file order)
+// An existing entry keeps its key unless you renamed it (Keys…, or the button
+// on the entry). Added papers have no key yet and get the pattern's.
+function keepsKey(i){
+  const st = ST.state[i], e = ST.entries[i];
+  return st.decision === "original" || !st.rows || (!e.new && !st.rename);
+}
+function finalKeys(){
+  const base = {}, out = {};
+  for (const e of ST.entries){
+    const st = ST.state[e.idx];
+    if (st.decision === "drop") continue;
+    const k = keepsKey(e.idx) ? e.key : st.key;
+    (base[k] = base[k] || []).push(e.idx);
+  }
+  for (const [k, ids] of Object.entries(base)){
+    if (ids.length === 1) { out[ids[0]] = k; continue; }
+    const fixed = ids.filter(i => keepsKey(i) || !ST.state[i].keyAuto);
+    let n = fixed.length ? 1 : 0;                       // an entry that has the key already is the "a"
+    ids.forEach(i => { out[i] = fixed.includes(i) ? k : k + String.fromCharCode(97 + n++); });
+  }
+  return out;
+}
+function suggestedKey(i){ const st = ST.state[i], e = ST.entries[i];
+  return st.rows && !e.new && st.keyAuto && st.key && st.key !== e.key ? st.key : null; }
+function setRename(i, on){
+  ST.state[i].rename = on;
+  if (ST.state[i].decision === "original") ST.state[i].decision = "pending";
+  ST.entries.forEach(e => renderListItem(e.idx));
+}
+function openKeys(){
+  const c = ST.entries.filter(e => alive(e.idx) === e.idx && suggestedKey(e.idx));
+  $("#keysSed").textContent = $("#keysSed2").textContent = ST.save ? ST.save.sed : "renames.sed";
+  const merged = ST.entries.filter(e => ST.state[e.idx].mergedInto != null && e.key !== keyShown(ST.state[e.idx].mergedInto));
+  $("#keysList").innerHTML = (c.length ? c.map(e =>
+      `<label><input type="checkbox" data-i="${e.idx}" ${ST.state[e.idx].rename ? "checked" : ""}> ${esc(e.key)} → ${esc(ST.state[e.idx].key)}</label>`).join("")
+      : `<p class="hint">No entry that has been looked up would get another key.</p>`) +
+    (merged.length ? `<p class="hint" style="margin-top:.6rem">Keys that disappear because you merged duplicates (always in the sed script):<br>` +
+      merged.map(e => `<code>${esc(e.key)}</code> → <code>${esc(keyShown(ST.state[e.idx].mergedInto))}</code>`).join("<br>") + `</p>` : "");
+  $("#keysDlg").showModal();
+}
+function applyKeys(){
+  let n = 0;
+  $("#keysList").querySelectorAll("input[data-i]").forEach(b => { ST.state[+b.dataset.i].rename = b.checked; if (b.checked) n++; });
+  $("#keysDlg").close();
+  ST.entries.forEach(e => renderListItem(e.idx)); if (ST.cur >= 0) renderDetail();
+  toast(n ? `${n} key(s) will be renamed at the next save; the renames go into ${ST.save ? ST.save.sed : "renames.sed"}` : "No keys will be renamed");
+}
+
+// --------------------------------------------------------------- the list
+const FILTERS = [["all","All"],["todo","To review"],["question","Questions"],["changed","Changed"],
+                 ["style","Formatting only"],["same","Unchanged"],["dups","Duplicates"],["new","Added"],["vers","Versions"],["reviewed","Reviewed earlier"]];
+function renderFilters(){
+  const hasVers = i => linksOf(i).length || (ST.ver[i] && ST.ver[i].candidates.length);
+  const n = {dups: new Set(Object.values(ST.dupOf)).size, new: ST.entries.filter(e => e.new).length,
+             vers: ST.entries.filter(e => hasVers(e.idx)).length, reviewed: ST.entries.filter(e => ST.state[e.idx].reviewed).length};
+  if (!n[ST.filter] && ST.filter in n) ST.filter = "all";
+  $("#filters").innerHTML = FILTERS.filter(([k]) => !(k in n) || n[k]).map(([k,l]) =>
+    `<button data-f="${k}" aria-pressed="${ST.filter===k}">${l}${k in n ? ` (${n[k]})` : ""}</button>`).join("");
+  $("#filters").onclick = e => { const f = e.target.dataset.f; if (!f) return; ST.filter = f; renderFilters(); renderList(); };
+}
+function entryStatus(idx){
+  const r = ST.res[idx];
+  if (ST.entries[idx].dup_of != null) return "dup";
+  if (ST.state[idx].reviewed) return "reviewed";
+  if (!r) return "pending";
+  if (r.error) return "error";
+  return r.status;
+}
+function visible(idx){
+  const s = entryStatus(idx), d = ST.state[idx].decision;
+  switch (ST.filter){
+    case "todo": return d === "pending" && !["same","pending","dup","reviewed"].includes(s);
+    case "reviewed": return s === "reviewed";
+    case "question": return s === "question";
+    case "changed": return ["changed","disputed","added","question"].includes(s);
+    case "style": return s === "style";
+    case "same": return s === "same";
+    case "dups": return !!ST.dupOf[idx] || ST.state[idx].mergedInto != null;
+    case "new": return !!ST.entries[idx].new;
+    case "vers": return !!(linksOf(idx).length || (ST.ver[idx] && ST.ver[idx].candidates.length));
+  }
+  return true;
+}
+function renderList(){
+  $("#list").innerHTML = ST.entries.filter(e => visible(e.idx)).map(e => `<li id="li${e.idx}"></li>`).join("");
+  ST.entries.forEach(e => renderListItem(e.idx));
+}
+const STATUS_COLOR = {same:"var(--k-same)", style:"var(--k-style)", added:"var(--k-added)",
+  changed:"var(--k-changed)", disputed:"var(--k-disputed)", question:"var(--k-question)", dup:"var(--wi-ink-faint)",
+  reviewed:"transparent"};
+function renderListItem(idx){
+  scheduleSave();
+  const li = document.getElementById("li"+idx); if (!li) return;
+  const e = ST.entries[idx], st = ST.state[idx], s = entryStatus(idx);
+  const keys = finalKeys(); const k = keys[idx] ?? (e.new && st.rows ? st.key : e.key);
+  li.className = (idx===ST.cur ? "cur " : "") + "s-" + s;
+  li.onclick = () => go(idx);
+  const dec = st.reviewed ? "✓✓" : {pending:"", final:"✓", original:"↺", drop: st.mergedInto != null ? "⤴" : "✕"}[st.decision];
+  const mk = (e.new ? `<span class="mk" title="added in this session">+</span>` : "") +
+             (ST.dupOf[idx] ? `<span class="mk" title="possible duplicate">≈</span>` : "") +
+             (linksOf(idx).length ? `<span class="mk" title="linked to another version">⇄</span>`
+              : ST.ver[idx] && ST.ver[idx].candidates.length ? `<span class="mk" title="another version may exist">⇄?</span>` : "");
+  li.innerHTML = `<span class="dot" style="background:${STATUS_COLOR[s]||''}"></span>
+    <span class="k">${esc(e.new && (!st.rows || k === e.key) ? (e.sig.doi || e.sig.arxiv || e.sig.title || k) : k)}${mk}${k!==e.key && !e.new ? `<span class="old">${esc(e.key)}</span>`:""}</span>
+    <span class="dec" title="${st.reviewed ? "reviewed " + e.reviewed.date : st.mergedInto != null ? "merged" : st.decision}">${dec}${s==="question"?"?":""}</span>`;
+}
+
+// ------------------------------------------------------------- navigation
+function go(idx){
+  if (idx < 0 || idx >= ST.entries.length) return;
+  const old = ST.cur; ST.cur = idx; ST.row = 0;
+  const r = ST.res[idx];
+  ST.qfocus = !!(r && r.questions && r.questions.some(q => !q.auto) && ST.state[idx].decision === "pending");
+  renderListItem(old); renderListItem(idx);
+  const li = document.getElementById("li"+idx); if (li) li.scrollIntoView({block:"nearest"});
+  renderDetail();
+}
+function step(d){
+  const vis = ST.entries.filter(e => visible(e.idx)).map(e => e.idx);
+  let k = vis.indexOf(ST.cur);
+  if (k < 0) k = d > 0 ? -1 : vis.length;
+  if (vis[k+d] !== undefined) go(vis[k+d]);
+}
+function nextTodo(d=1){
+  const n = ST.entries.length;
+  for (let t=1; t<=n; t++){
+    const i = (ST.cur + d*t + n) % n;
+    const s = entryStatus(i);
+    if (ST.state[i].decision === "pending" && !["same","pending","dup","reviewed"].includes(s)) return go(i);
+  }
+  toast("Nothing left to review");
+}
+
+// ----------------------------------------------------------------- detail
+function linkDups(){
+  const o = others(ST.cur); if (!o.length) return toast("No duplicates of this entry");
+  for (const i of o) link(ST.cur, i);
+  renderDetail();
+}
+function bindDetail(D){
+  D.querySelectorAll("[data-go]").forEach(a => a.onclick = ev => { ev.preventDefault(); go(+a.dataset.go); });
+  D.querySelectorAll("[data-act]").forEach(b => b.onclick = () => ({
+    merge: () => mergeInto(ST.cur, others(ST.cur)), drop: () => decide("drop", false), notdup: notDuplicates,
+    unmerge: () => decide("pending", false), add: openAdd, join: () => $("#joinInput").click(),
+    versions: () => findVersions(ST.cur), linkdups: linkDups, recheck: () => recheck(ST.cur),
+    accept: () => ST.state[ST.cur].decision === "final" ? decide("pending", false) : decide("final"),
+    orig: () => decide(ST.state[ST.cur].decision === "original" ? "pending" : "original", false),
+    remove: () => decide(ST.state[ST.cur].decision === "drop" ? "pending" : "drop", false),
+    prev: () => step(-1), next: () => step(1), todo: () => nextTodo(1),
+    rename: () => { setRename(ST.cur, true); renderDetail(); }, unrename: () => { setRename(ST.cur, false); renderDetail(); }}[b.dataset.act])());
+  D.querySelectorAll("[data-unlink]").forEach(b => b.onclick = () => unlink(linksOf(ST.cur)[+b.dataset.unlink].l));
+  D.querySelectorAll("[data-swap]").forEach(b => b.onclick = () => swapRoles(linksOf(ST.cur)[+b.dataset.swap].l));
+  D.querySelectorAll("[data-vlink]").forEach(b => b.onclick = () => { const c = ST.ver[ST.cur].candidates[+b.dataset.vlink];
+    link(ST.cur, inCollection(c.doi), null, c.role); renderDetail(); });
+  D.querySelectorAll("[data-vadd]").forEach(b => b.onclick = () => addAndLink(ST.cur, +b.dataset.vadd));
+}
+function renderDetail(){
+  const idx = ST.cur, e = ST.entries[idx], r = ST.res[idx], st = ST.state[idx];
+  const D = $("#detail");
+  if (!e){
+    D.innerHTML = `<div class="empty"><h2>Empty collection</h2>
+      <p>${ST.save ? `It will be saved as <code>${esc(ST.save.path)}</code>.` : ""}</p>
+      <p><button class="primary" data-act="add"><kbd>+</kbd> Add papers by DOI, arXiv id, link or title…</button>
+         <button data-act="join">Join a .bib file…</button></p></div>`;
+    return bindDetail(D);
+  }
+  if (st.mergedInto != null){
+    const k = st.mergedInto;
+    D.innerHTML = `<div class="ehead"><h2>${esc(e.new && st.rows ? st.key : e.key)}</h2><span class="decision">⤴ merged</span></div>
+      <p class="note">Merged into <a href="#" data-go="${k}">#${k+1} <b>${esc(finalKeys()[k] ?? ST.entries[k].key)}</b></a>:
+      this entry is removed from the output, fields the other one lacked were taken over${e.new ? "" : `, and
+      <code>${esc(e.key)}</code> is renamed in <code>renames.sed</code>`}.
+      <button data-act="unmerge"><kbd>x</kbd> Undo the merge</button></p>
+      <pre class="bib">${esc(e.raw)}</pre>`;
+    return bindDetail(D);
+  }
+  if (e.dup_of != null){
+    D.innerHTML = `<div class="ehead"><h2>${esc(e.key)}</h2></div>
+      <p class="note">Exact duplicate of entry #${e.dup_of+1} (<b>${esc(ST.entries[e.dup_of].key)}</b>).
+      It will be removed from the output; press <kbd>r</kbd> to keep it.</p>
+      <pre class="bib">${esc(e.raw)}</pre>`;
+    return bindDetail(D);
+  }
+  if (st.reviewed && !r){
+    D.innerHTML = `<div class="ehead"><h2>${esc(e.key)}</h2><span class="decision">✓✓ reviewed</span></div>
+      <p class="note">You ${e.reviewed.verdict === "kept" ? "kept this entry as it is" : "accepted this entry"} on ${esc(e.reviewed.date)}, and it
+      has not changed since. It is left alone and was not looked up again. <button data-act="recheck"><kbd>c</kbd> Check it again</button></p>
+      ${dupHtml(idx)}${versHtml(idx)}<pre class="bib">${esc(e.raw)}</pre>`;
+    return bindDetail(D);
+  }
+  const stubName = e.new ? (e.sig.doi || e.sig.arxiv || e.sig.title || e.key) : e.key;
+  if (!r){ D.innerHTML = `<div class="ehead"><h2>${esc(stubName)}</h2></div><p class="how">Looking this ${e.new ? "paper" : "entry"} up…</p>${e.new ? "" : `<pre class="bib">${esc(e.raw)}</pre>`}`; return; }
+  if (r.error){ D.innerHTML = `<div class="ehead"><h2>${esc(stubName)}</h2></div><p class="err">Lookup failed: ${esc(r.error)}</p><pre class="bib">${esc(e.raw)}</pre>`; return; }
+  const keys = finalKeys(); const k = keys[idx] ?? st.key;
+  const srcs = sourceList(r);
+  const tr = r.type_row;
+  const sk = suggestedKey(idx);
+  let h = `<div class="ehead"><h2>${esc(e.new && k === e.key ? stubName : k)}</h2>${k!==e.key && !e.new ? `<span class="from">${esc(e.key)}</span>`:""}${e.new ? `<span class="tag added">added</span>`:""}
+    <span class="type">@${esc(st.type)}${tr.kind!=="same" ? ` <span class="from">@${esc(tr.orig)}</span> <span class="tag ${tr.kind}" title="${esc(tr.reason)}">${tr.kind}</span>`:""}</span>
+    <span class="decision">${decisionText(st.decision)}</span></div>`;
+  if (sk && !ST.embedded) h += st.rename
+    ? `<p class="keyline">Citekey renamed from <code>${esc(e.key)}</code>; the save adds it to <code>${esc(ST.save ? ST.save.sed : "renames.sed")}</code> for your .tex files. <button data-act="unrename">Keep ${esc(e.key)}</button></p>`
+    : `<p class="keyline">Citekey stays <code>${esc(e.key)}</code>. By the pattern it would be <code>${esc(sk)}</code>. <button data-act="rename" title="Breaks \\cite{${esc(e.key)}} until your .tex files are changed too">Rename…</button></p>`;
+  h += `<div class="tools">
+    <button data-act="accept" aria-pressed="${st.decision==="final"}" title="Write this entry as shown on the left">✓ Accept <kbd>a</kbd></button>
+    ${e.new ? "" : `<button data-act="orig" aria-pressed="${st.decision==="original"}" title="Leave this entry exactly as it is in your file">↺ Keep as it is <kbd>r</kbd></button>`}
+    <button data-act="remove" aria-pressed="${st.decision==="drop"}" title="Take this entry out of the file">✕ Remove <kbd>x</kbd></button>
+    <span class="spacer"></span>
+    <button data-act="prev" title="Previous entry">‹ <kbd>k</kbd></button><button data-act="next" title="Next entry">› <kbd>j</kbd></button>
+    <button data-act="todo" title="Next entry that needs a decision">Next to review <kbd>n</kbd></button></div>`;
+  if (st.nothingNew) h += `<p class="note">Reviewed on ${esc(e.reviewed.date)}; checked again: the sources say nothing new. Left as it is.</p>`;
+  if (st.newSinceReview) h += `<p class="note"><b>Reviewed on ${esc(e.reviewed.date)}, but the proposal differs from what you saw then.</b></p>`;
+  if (st.decision !== "drop") h += dupHtml(idx) + versHtml(idx);
+  const origins = new Set(ST.entries.map(x => x.origin));
+  if (e.new && !(r.target.doi || r.target.uri || r.target.arxiv) && !r.questions.some(q => !q.auto))
+    h += `<p class="note"><b>Not found.</b> No source knows this ${e.sig.title ? "title" : "paper"}; it will not be written unless you fill it in and accept it. <kbd>x</kbd> removes it.</p>`;
+  if (e.same_key_as != null) h += `<p class="note">Same key as entry #${e.same_key_as+1}, but different content. Only the first one counts in BibTeX.</p>`;
+  h += `<p class="how">${r.target.doi ? `DOI <a href="https://doi.org/${esc(r.target.doi)}" target="_blank">${esc(r.target.doi)}</a>`
+        : r.target.uri ? `dblp <a href="${esc(r.target.uri)}" target="_blank">${esc(r.target.uri.replace("https://dblp.org/rec/",""))}</a>`
+        : r.target.preprint ? `arXiv preprint ${esc(r.target.arxiv)}` : "No identifier found"}${r.target.how ? ` — ${esc(e.new ? r.target.how.replace("in your entry", "as given") : r.target.how)}`:""}${
+        e.new && e.how ? ` · added from: ${esc(e.how)}` : origins.size > 1 ? ` · from ${esc(e.origin)}` : ""}${
+        (() => { const a = curVal(idx, "eprint") || r.target.arxiv; const m = a && a.match(/(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?\/\d{7})/);
+                 return m ? ` · <a href="https://arxiv.org/abs/${esc(m[1])}" target="_blank">arXiv:${esc(m[1])}</a>` : ""; })()}</p>`;
+  h += `<div class="sources">${e.new ? "" : `<span class="chip"><b>0</b>your file<span class="w">×1</span></span>`}` +
+    srcs.map((s,i) => `<span class="chip"><b>${i+1}</b>${s.url ? `<a href="${esc(s.url)}" target="_blank">${esc(s.label)}</a>` : esc(s.label)}<span class="w">×${s.weight}</span></span>`).join("") + `</div>`;
+  for (const q of r.questions) h += questionHtml(q);
+  for (const n of r.notes) h += `<p class="note">${esc(n)}</p>`;
+  h += `<table class="fields"><thead><tr><th>field</th><th>${e.new ? "the entry" : "now (what a save writes if you accept)"}</th><th>${e.new ? "" : "your file, with what changes"}</th><th></th><th>votes</th></tr></thead><tbody>`;
+  st.rows.forEach((row, i) => { if (row.orig != null || row.cur != null || (row.groups && row.groups.length)) h += rowHtml(row, i, srcs); });
+  h += `</tbody></table>`;
+  h += `<div class="preview" id="preview"><h3>As alphaurl prints it</h3><div id="pv">…</div>
+    <details id="bibDetails" ${ST.showBib?"open":""}><summary>BibTeX text (<kbd>b</kbd>)</summary><div id="bibtext"></div></details>
+    ${r.doi2bib ? `<details><summary>doi.org BibTeX (what doi2bib shows)</summary><pre class="bib">${esc(r.doi2bib)}</pre></details>`:""}</div>`;
+  D.innerHTML = h;
+  bindDetail(D);
+  D.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => { ST.row = +tr.dataset.i; ST.qfocus=false; markRow(); });
+  D.querySelectorAll("[data-rowact]").forEach(b => b.onclick = ev => { ev.stopPropagation(); ST.row = +b.dataset.row; ST.qfocus = false;
+    ({mine: () => take(0), edit: editField, drop: dropField, undo: undoField})[b.dataset.rowact](); });
+  D.querySelectorAll(".question button").forEach(b => b.onclick = () => answer(b.dataset.q, +b.dataset.o));
+  D.querySelectorAll("[data-take]").forEach(a => a.onclick = ev => { ev.stopPropagation(); ST.row = +a.dataset.row; take(+a.dataset.take); });
+  $("#bibDetails").ontoggle = ev => { ST.showBib = ev.target.open; };
+  markRow(); schedulePreview();
+}
+function decisionText(d){
+  if (ST.state[ST.cur] && ST.state[ST.cur].reviewed) return "✓✓ reviewed, left as it is";
+  return {pending:"not decided", final:"✓ accepted", original:"↺ keeping your original", drop:"✕ removed from output"}[d];
+}
+function sourceList(r){ return r.records.map(x => ({...x})); }
+function questionHtml(q){
+  return `<div class="question ${q.auto?"auto":""} ${ST.qfocus && !q.auto ? "focus":""}" data-qid="${q.id}">
+    <p>${esc(q.text)}</p><div class="opts">${q.options.map((o,i) =>
+      `<button data-q="${q.id}" data-o="${i}" aria-pressed="${q.applied===i}"><kbd>${i+1}</kbd> ${esc(o.label)}</button>`).join("")}</div></div>`;
+}
+function rowHtml(row, i, srcs){
+  const isNew = ST.entries[ST.cur].new;
+  let kind = row.src === "proposal" ? row.kind : "edited";
+  if (row.mergedNew || row.mergedSet) kind = "merged";
+  const fieldCell = `${esc(row.out)}${row.orig_name && row.orig_name.toLowerCase() !== row.out.toLowerCase() ? `<span class="ren">${esc(row.orig_name)}</span>`:""}`;
+  // left: the value as it will be, plain. middle: your file's value, with the difference marked
+  const now = row.cur == null ? `<span class="removed-val">— ${row.orig != null ? "(removed)" : ""}</span>` : esc(row.cur);
+  const was = isNew ? ""
+    : row.orig == null ? `<span class="faint">${row.cur != null ? "not in your file" : "—"}</span>`
+    : row.cur == null ? `<del>${esc(row.orig)}</del>`
+    : row.orig === row.cur ? `<span class="faint">=</span>` : wdiff(row.orig, row.cur);
+  const why = row.src === "proposal" ? row.reason : ({file:"your value", edit:"edited by you"}[row.src] || `taken from ${row.src}`);
+  const btn = (a, label, tip) => `<button data-rowact="${a}" data-row="${i}" title="${tip}">${label}</button>`;
+  const btns = (row.orig != null && row.cur !== row.orig ? btn("mine", "mine <kbd>0</kbd>", "Keep the value of your file") : "") +
+    btn("edit", "edit <kbd>e</kbd>", "Edit this field") +
+    (row.cur != null ? btn("drop", "drop <kbd>d</kbd>", "Remove this field") : "") +
+    (row.src !== "proposal" ? btn("undo", "undo <kbd>u</kbd>", "Back to the proposal") : "");
+  return `<tr data-i="${i}" style="border-left-color:var(--k-${kind==="edited"?"style":kind==="merged"?"added":kind})">
+    <td class="f">${fieldCell}</td>
+    <td class="v now" id="pv${i}">${now}${why ? `<span class="why">${esc(why)}</span>`:""}</td>
+    <td class="v was">${was}</td>
+    <td class="kind"><span class="tag ${kind}">${kind}</span><div class="rb">${btns}</div></td>
+    <td class="votes">${stripHtml(row, srcs, i)}</td></tr>`;
+}
+// the vote strip
+function stripHtml(row, srcs, ri){
+  if (!row.groups || !row.groups.length) return "";
+  const curKey = groupOfValue(row);
+  let segs = "", alts = "";
+  const total = row.groups.reduce((s,g)=>s+g.score,0);
+  const px = w => Math.max(4, Math.round(w * 22));
+  row.groups.forEach((g, gi) => {
+    const cls = gi === curKey ? "g0" : (gi===0 ? "g1" : gi===1 ? "g2" : "g3");
+    for (const s of g.sources){
+      const n = s.source === "file" ? 0 : srcs.findIndex(x => x.source === s.source) + 1;
+      segs += `<span class="${cls} ${s.source==="file"?"file":""}" style="width:${px(s.weight)}px"
+        title="${esc(s.label)} (×${s.weight}${s.via?`, ${s.via}`:""}): ${esc(s.value)}"></span>`;
+    }
+    if (gi !== curKey){
+      const s0 = g.sources[0], n = s0.source==="file" ? 0 : srcs.findIndex(x => x.source===s0.source)+1;
+      alts += `<div><a href="#" data-take="${n}" data-row="${ri}"><kbd>${n}</kbd></a> ${esc(g.sources.map(s=>s.label).join(", "))}: ${esc(s0.value)}</div>`;
+    }
+  });
+  const share = curKey >= 0 ? row.groups[curKey].score : 0;
+  return `<div class="strip">${segs}</div><div class="strip-legend">${curKey>=0 ? `${fmt(share)} of ${fmt(total)} weight` : "no source has this value"}</div>${alts?`<div class="alts">${alts}</div>`:""}`;
+}
+const fmt = x => (Math.round(x*10)/10).toString();
+// which group (index) the current value belongs to: compare normalized against members
+function groupOfValue(row){
+  if (row.cur == null) return -1;
+  const v = norm(inner(row.cur));
+  for (let gi=0; gi<row.groups.length; gi++)
+    for (const s of row.groups[gi].sources) if (norm(inner(s.value)) === v) return gi;
+  if (row.src === "proposal"){
+    if (row.kind === "same" || row.kind === "style" || row.kind === "disputed")
+      return row.groups.findIndex(g => g.sources.some(s => s.source === "file"));
+    if (row.kind === "added" || row.kind === "changed") return 0;
+  }
+  return -1;
+}
+const norm = s => (s||"").normalize("NFKD").replace(/[\u0300-\u036f{}\\$]/g,"").replace(/[–—]|--/g,"-").toLowerCase().replace(/\s+/g," ").trim();
+
+function markRow(){
+  document.querySelectorAll("tr[data-i]").forEach(tr => tr.classList.toggle("cur", +tr.dataset.i === ST.row && !ST.qfocus));
+  document.querySelectorAll(".question:not(.auto)").forEach(q => q.classList.toggle("focus", ST.qfocus));
+  const tr = document.querySelector(`tr[data-i="${ST.row}"]`);
+  if (tr && !ST.qfocus) tr.scrollIntoView({block:"nearest"});
+}
+
+// --------------------------------------------------------- field actions
+function curRow(){ const st = ST.state[ST.cur]; return st && st.rows ? st.rows[ST.row] : null; }
+async function changed(){
+  const st = ST.state[ST.cur];
+  if (st.decision === "final") st.decision = "pending";
+  await refreshKey(ST.cur);
+  const y = window.scrollY, sc = $("#detail").scrollTop;
+  renderDetail(); $("#detail").scrollTop = sc; renderListItem(ST.cur);
+}
+function take(n){
+  const row = curRow(); if (!row) return;
+  const r = ST.res[ST.cur];
+  if (n === 0){ row.cur = row.orig; row.src = "file"; return changed(); }
+  const src = r.records[n-1]; if (!src) return toast(`No source ${n}`);
+  for (const g of row.groups) for (const s of g.sources)
+    if (s.source === src.source){ row.cur = "{" + s.value + "}"; row.src = src.label; return changed(); }
+  toast(`${src.label} has no value for ${row.out}`);
+}
+function dropField(){ const row = curRow(); if (!row) return; row.cur = null; row.src = "edit"; changed(); }
+function undoField(){ const row = curRow(); if (!row) return; row.cur = row.prop; row.src = "proposal"; changed(); }
+function editField(){
+  const row = curRow(); if (!row) return;
+  const td = document.getElementById("pv"+ST.row);
+  td.innerHTML = `<textarea>${esc(row.cur ?? "{}")}</textarea><span class="why">Ctrl+Enter saves, Esc cancels. Write the full value, braces included.</span>`;
+  const ta = td.querySelector("textarea"); ta.focus(); ta.select();
+  ta.onkeydown = ev => {
+    ev.stopPropagation();
+    if (ev.key === "Escape"){ renderDetail(); }
+    if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)){
+      row.cur = ta.value.trim() || null; row.src = "edit"; changed();
+    }
+  };
+}
+async function answer(qid, o){
+  const r = ST.res[ST.cur], st = ST.state[ST.cur];
+  const q = r.questions.find(x => x.id === qid);
+  if (!q) return;
+  const opt = q.options[o]; if (!opt) return toast(`No option ${o+1}`);
+  ST.qfocus = false;
+  st.answered = {...(st.answered || {}), [qid]: {o, q: {...q}}};
+  const choice = {...(st.choice || {}), ...opt.choice};
+  if ("keep_preprint" in opt.choice) delete choice.doi;
+  if ("doi" in opt.choice) delete choice.keep_preprint;
+  $("#detail").insertAdjacentHTML("afterbegin", `<p class="how">Looking up “${esc(opt.label)}”…</p>`);
+  await analyze(ST.cur, choice);
+  renderDetail(); renderListItem(ST.cur);
+}
+function recomputeStatus(r){
+  if (r.questions.some(q => !q.auto)) return "question";
+  let w = Math.max(0, ...r.rows.map(x => KIND_RANK[x.kind]||0), KIND_RANK[r.type_row.kind]||0);
+  return ["same","style","style","added","changed","disputed"][Math.min(w,5)];
+}
+function decide(d, advance=true){
+  const st = ST.state[ST.cur], e = ST.entries[ST.cur];
+  if (d === "original" && e.new) return toast("An added paper has no original; x removes it");
+  st.reviewed = false; st.nothingNew = false; delete st.keep;
+  const into = st.mergedInto;
+  if (into != null && d !== "drop"){ delete st.mergedInto; d = "pending"; }
+  st.decision = d; renderListItem(ST.cur);
+  if (into != null && st.mergedInto == null){ applyMerges(into); refreshKey(into).then(() => renderListItem(into)); }
+  refreshDups();
+  if (advance) nextTodo(); else renderDetail();
+}
+function acceptAllStyle(){
+  let n = 0;
+  for (const e of ST.entries){
+    const s = entryStatus(e.idx), st = ST.state[e.idx];
+    if (st.decision === "pending" && (s === "style" || s === "same")){ st.decision = "final"; n++; renderListItem(e.idx); }
+  }
+  toast(`Accepted ${n} entries with formatting changes only`);
+}
+
+// ---------------------------------------------------------------- preview
+let pvT, pvSeq = 0;
+function schedulePreview(){ clearTimeout(pvT); pvT = setTimeout(preview, 250); }
+function entryOf(idx, useKeys){
+  const st = ST.state[idx], keys = useKeys || finalKeys();
+  const lf = linkFields(idx, keys);
+  const fields = st.rows.filter(r => r.cur != null && !(r.out.toLowerCase() in lf)).map(r => [r.out, r.cur]);
+  for (const [n, v] of Object.entries(lf)) fields.push([n, "{" + v + "}"]);
+  const pos = f => { const k = ORDER.indexOf(f.toLowerCase()); return f.toLowerCase().endsWith("hidden") ? 900 : k < 0 ? 500 : k; };
+  fields.sort((a,b) => pos(a[0]) - pos(b[0]));
+  return {type: st.type, key: keys[idx] ?? st.key, fields};
+}
+async function preview(){
+  const idx = ST.cur, e = ST.entries[idx], st = ST.state[idx];
+  if (!st.rows) return;
+  const seq = ++pvSeq;
+  const items = e.new ? {prop: entryOf(idx)} : {orig:{raw:e.raw}, prop: entryOf(idx)};
+  let res;
+  try { res = await api("/api/render", {items}); } catch(err){ $("#pv").innerHTML = `<p class="err">${esc(err.message)}</p>`; return; }
+  if (seq !== pvSeq || idx !== ST.cur) return;
+  const o = res.orig ? res.orig.items[0] : null, p = res.prop.items[0];
+  const issues = x => [...x.errors.map(m => `<div class="err">${esc(m)}</div>`), ...x.warnings.map(m => `<div class="warn">Warning: ${esc(m)}</div>`)].join("");
+  $("#pv").innerHTML = `
+    <div class="ref"><span class="when">now</span>${p ? `<span class="label">[${esc(p.label)}]</span>${esc(p.text)}` : "<i>no output</i>"}${issues(res.prop)}</div>
+    ${e.new ? "" : `<div class="ref" style="color:var(--wi-ink-soft)"><span class="when">your file, with what changes</span>${o ? `<span class="label">[${esc(o.label)}]</span>${p ? wdiff(o.text, p.text) : esc(o.text)}` : "<i>no output</i>"}${issues(res.orig)}</div>`}`;
+  $("#bibtext").innerHTML = `<pre class="bib">${e.new ? esc(res.prop.bibtex) : wdiff(e.raw, res.prop.bibtex)}</pre>`;
+}
+
+// ---------------------------------------------------------------- export
+function openExport(){
+  const c = {final:0, original:0, drop:0, pending:0};
+  for (const e of ST.entries) c[ST.state[e.idx].decision]++;
+  const missing = ST.entries.filter(e => e.dup_of == null && !ST.res[e.idx]).length;
+  const merged = ST.entries.filter(e => ST.state[e.idx].mergedInto != null).length;
+  const newPending = ST.entries.filter(e => e.new && ST.state[e.idx].decision === "pending").length;
+  const groups = new Set(Object.values(ST.dupOf)).size;
+  $("#exportSummary").innerHTML = `<p>${c.final} accepted, ${c.original} kept as original, ${c.drop} removed${merged ? ` (${merged} of them merged into another entry)` : ""},
+    <b>${c.pending}</b> not decided${missing ? `, ${missing} still being looked up` : ""}.</p>
+    ${merged ? `<p class="hint">Entries that others were merged into are written as shown (with the merged fields), also when not accepted yet.</p>` : ""}
+    ${ST.status.memory ? `<p class="hint">Entries you accepted or kept are remembered as reviewed (<code>${esc(ST.save ? ST.save.path.replace(/\.bib$/, ".bibclean.json") : "")}</code>)
+      and are left alone next time unless their text changes.</p>` : ""}
+    ${(() => { const lost = ST.entries.filter(e => { const st = ST.state[e.idx]; return st.decision === "pending" && !e.new && st.rows &&
+        (st.rows.some(r => r.src !== "proposal" && !r.mergedNew && !r.mergedSet) || (st.answered && Object.keys(st.answered).length)); }).length;
+      return lost ? `<p class="warn">${lost} entr${lost===1?"y has":"ies have"} edits or answers of yours but ${lost===1?"is":"are"} not accepted yet (<kbd>a</kbd>):
+        a save writes ${lost===1?"it":"them"} unchanged for now${ST.save && ST.save.in_place ? "; your edits stay in the review" : ""}.</p>` : ""; })()}
+    ${newPending ? `<p class="hint">${newPending} added paper(s) are not accepted yet: they are written as proposed if a source knows them, and left out otherwise.</p>` : ""}
+    ${ST.links.length ? `<p class="hint">${ST.links.filter(l => alive(l.a) != null && alive(l.b) != null).length} pair(s) of versions are linked (<code>conferencepaper</code> / <code>fullpaper</code> / <code>preprint</code>); the links are also written into entries you keep as original.</p>` : ""}
+    ${groups ? `<p class="warn">${groups} group(s) of possible duplicates are still in the collection (filter “Duplicates”).</p>` : ""}
+    ${ST.notes.map(n => `<p class="warn">${esc(n)}</p>`).join("")}`;
+  $("#saveBtn").disabled = true; $("#dlBtn").disabled = true; $("#dlSedBtn").disabled = true;
+  $("#exportResult").innerHTML = "";
+  $("#exportDlg").showModal();
+}
+function makeDecisions(unrev){
+  const decisions = {};
+  // the keys the file will have: entries kept as original keep theirs unless told otherwise
+  const willFinal = e => { const st = ST.state[e.idx]; return st.decision === "final" || (st.decision === "pending" &&
+    (unrev === "final" || e.new || ST.entries.some(x => ST.state[x.idx].mergedInto === e.idx))); };
+  const fk = finalKeys(), keysNow = {};
+  for (const e of ST.entries) keysNow[e.idx] = willFinal(e) && ST.state[e.idx].rows ? (fk[e.idx] ?? e.key) : e.key;
+  for (const e of ST.entries){
+    const st = ST.state[e.idx];
+    let mode = st.decision === "pending" ? unrev : st.decision;
+    if (e.new && st.decision === "pending"){
+      const tg = ST.res[e.idx] && ST.res[e.idx].target;
+      mode = tg && (tg.doi || tg.uri || tg.arxiv) ? "final" : "drop";
+    }
+    // an entry others were merged into carries their fields: that was a decision
+    if (st.decision === "pending" && !e.new && ST.entries.some(x => ST.state[x.idx].mergedInto === e.idx)) mode = "final";
+    if (mode === "final" && !st.rows) mode = e.new ? "drop" : "original";
+    decisions[e.idx] = mode === "final" ? {mode, entry: entryOf(e.idx, keysNow)} : {mode};
+    if (st.decision !== "pending") decisions[e.idx].explicit = true;       // decided by you: remembered as reviewed
+    if (mode === "drop" && st.mergedInto != null) decisions[e.idx].into = st.mergedInto;
+    if (mode === "original"){        // kept as it is, except for its links to other versions
+      const lf = linkFields(e.idx, keysNow), extra = {};
+      for (const l of e.links || []) if (l.idx != null) extra[ROLEF[l.role]] = null;
+      Object.assign(extra, lf);
+      if (Object.keys(extra).length) decisions[e.idx].extra = extra;
+    }
+  }
+  return decisions;
+}
+// after a save into the opened file, the saved file is the collection. What you
+// had not decided yet (edits, answers, lookups) is carried over to it.
+function afterSave(r, ex){
+  const name = ST.save ? ST.save.name : "the file";
+  const c = {final: 0, drop: 0}; for (const e of ST.entries){ const d = ST.state[e.idx].decision; if (d in c && !ST.state[e.idx].reviewed) c[d]++; }
+  if (r.session){
+    const map = r.map || {}, carry = {}, pre = {};
+    for (const e of ST.entries){
+      const j = map[e.idx], st = ST.state[e.idx];
+      if (j == null || st.decision !== "pending" || e.new || !st.rows || !ST.res[e.idx] || ST.res[e.idx].error) continue;
+      carry[j] = entryBlob(e.idx) || {decision: "pending"}; pre[j] = ST.res[e.idx];
+    }
+    const nd = ST.notDup.map(p => [map[p[0]], map[p[1]]]).filter(p => p[0] != null && p[1] != null).concat(r.session.not_dup || []);
+    ST.preres = pre;
+    start({...r.session, resumed: {state: {entries: carry, notDup: nd}, quiet: true}}, map[ST.cur]);
+  }
+  const b = $("#banner");
+  if (ex.renames.length){
+    b.innerHTML = `<span><b>Saved ${esc(name)}. ${ex.renames.length} citekey(s) changed</b> (${ex.renames.slice(0, 4).map(x => `<code>${esc(x[0])}</code> → <code>${esc(x[1])}</code>`).join(", ")}${ex.renames.length > 4 ? ", …" : ""}).
+      Your .tex files still use the old keys; nothing was changed there. To follow: <code>sed -i -E -f ${esc(ST.save ? ST.save.sed : "renames.sed")} *.tex</code></span>
+      <span class="spacer"></span><button onclick="this.parentNode.hidden=true">Got it</button>`;
+    b.hidden = false;
+  }
+  toast(`Saved ${name}: ${c.final} accepted, ${c.drop} removed` + (ex.check.warnings.length ? `; BibTeX: ${ex.check.warnings.length} warning(s)` : "")
+    + (r.written.some(w => w.endsWith(".bak")) ? "; backup kept as .bak" : ""));
+}
+async function quickSave(){
+  if (!ST.save) return openExport();                  // pasted or dropped: nowhere to write, offer the download
+  if (ST.saving) return;
+  ST.saving = true;
+  try {
+    const ex = await api("/api/export", {decisions: makeDecisions("original"), sort: false});
+    ST.export = ex;
+    if (ex.check.errors.length){                      // BibTeX rejects the result: show it instead of writing it
+      openExport(); showExport(ex);
+      return toast("Not saved: BibTeX reports errors in the result");
+    }
+    const r = await api("/api/save", {bib: ex.bib, sed: ex.sed, not_dup: ST.notDup});
+    afterSave(r, ex);
+  } catch(e){ toast("Not saved: " + e.message); }
+  finally { ST.saving = false; }
+}
+async function build(){
+  const decisions = makeDecisions(document.querySelector("input[name=unrev]:checked").value);
+  const r = await api("/api/export", {decisions, sort: $("#sortChk").checked});
+  ST.export = r;
+  showExport(r);
+}
+function showExport(r){
+  const chk = r.check;
+  $("#exportResult").innerHTML = `<p>${r.renames.length} key(s) renamed. BibTeX on the result:
+      ${chk.errors.length ? `<span class="err">${chk.errors.length} error(s)</span>` : "no errors"},
+      ${chk.warnings.length} warning(s).</p>
+    ${chk.errors.concat(chk.warnings).slice(0,12).map(w => `<div class="warn">${esc(w)}</div>`).join("")}
+    <details><summary>Preview the file</summary><pre class="bib">${esc(r.bib.slice(0, 20000))}</pre></details>
+    ${r.sed ? `<details><summary>renames.sed</summary><pre class="bib">${esc(r.sed)}</pre></details>` : ""}`;
+  $("#dlBtn").disabled = false; $("#dlSedBtn").disabled = !r.sed; $("#saveBtn").disabled = !ST.save;
+}
+function download(name, text){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type:"text/plain"})); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const base = () => ($("#fname").textContent || "refs.bib").replace(/\.bib$/,"").replace(/[^\w.\-]+/g,"_");
+$("#buildBtn").onclick = () => build().catch(e => toast(e.message));
+$("#dlBtn").onclick = () => download(base()+".clean.bib", ST.export.bib);
+$("#dlSedBtn").onclick = () => download(base()+".renames.sed", ST.export.sed);
+$("#saveBtn").onclick = async () => {
+  try {
+    const ex = ST.export;
+    const r = await api("/api/save", {bib: ex.bib, sed: ex.sed, not_dup: ST.notDup});
+    $("#exportDlg").close();
+    afterSave(r, ex);
+  } catch(e){ $("#exportResult").insertAdjacentHTML("afterbegin", `<p class="err">${esc(e.message)}</p>`); }
+};
+$("#quickSave").onclick = quickSave;
+$("#keysBtn").onclick = openKeys;
+$("#keysApply").onclick = applyKeys;
+$("#keysClose").onclick = () => $("#keysDlg").close();
+$("#keysAll").onclick = () => $("#keysList").querySelectorAll("input").forEach(b => b.checked = true);
+$("#keysNone").onclick = () => $("#keysList").querySelectorAll("input").forEach(b => b.checked = false);
+
+// ------------------------------------------------------------ add and join
+function openAdd(){ $("#addReport").innerHTML = ""; $("#addBusy").textContent = ""; $("#addDlg").showModal(); $("#addText").focus(); }
+function reportHtml(rep){
+  return rep.map(x => x.error ? `<div class="bad"><span class="arg">${esc(x.arg)}</span> — ${esc(x.error)}</div>`
+    : `<div class="okl"><span class="arg">${esc(x.arg)}</span>${x.how ? ` — ${esc(x.how)}` : ""}</div>`).join("");
+}
+function grown(s){ if (ST.status && ST.entries.length <= s.entries.length && $("#exportBtn").disabled === false) extend(s); else start(s); }
+async function doAdd(){
+  const text = $("#addText").value; if (!text.trim()) return;
+  $("#addGo").disabled = true; $("#addBusy").textContent = "Resolving…";
+  try {
+    const s = await api("/api/add", {text});
+    $("#addReport").insertAdjacentHTML("afterbegin", reportHtml(s.report));
+    const bad = s.report.filter(x => x.error).map(x => x.arg);
+    $("#addText").value = bad.join("\n");
+    $("#addBusy").textContent = s.added.length ? `${s.added.length} added; they are being looked up` : "";
+    grown(s);
+    if (!bad.length) $("#addDlg").close();
+  } catch(e){ $("#addBusy").textContent = e.message; }
+  finally { $("#addGo").disabled = false; }
+}
+async function joinFiles(files){
+  for (const f of files){
+    try {
+      const s = await api("/api/join", {text: await f.text(), name: f.name});
+      grown(s);
+      const notes = s.report.filter(x => x.error).map(x => x.error);
+      toast(`Joined ${f.name}: ${s.added.length} entries` + (notes.length ? ` — ${notes[0]}` : ""));
+    } catch(e){ toast(e.message); }
+  }
+  $("#joinInput").value = "";
+}
+$("#addBtn").onclick = openAdd;
+$("#addGo").onclick = doAdd;
+$("#closeAdd").onclick = () => $("#addDlg").close();
+$("#addText").onkeydown = ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) doAdd(); };
+$("#joinBtn").onclick = () => $("#joinInput").click();
+$("#joinInput").onchange = e => joinFiles([...e.target.files]);
+$("#closeExport").onclick = () => $("#exportDlg").close();
+$("#exportBtn").onclick = openExport;
+$("#helpBtn").onclick = () => $("#helpDlg").showModal();
+$("#openBtn").onclick = () => $("#fileInput").click();
+$("#fileInput").onchange = e => readFile(e.target.files[0]);
+
+// ------------------------------------------------------------- keyboard
+document.addEventListener("keydown", ev => {
+  if (ev.target.closest && ev.target.closest("textarea,input,dialog")) return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s"){ ev.preventDefault(); if (ST.entries.length) quickSave(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const k = ev.key;
+  const handled = () => ev.preventDefault();
+  if (k === "+" && !ST.embedded) { handled(); return openAdd(); }
+  if (ST.cur < 0) return;
+  const r = ST.res[ST.cur], st = ST.state[ST.cur];
+  if (k === "j") { handled(); return step(1); }
+  if (k === "k") { handled(); return step(-1); }
+  if (k === "n") { handled(); return nextTodo(1); }
+  if (k === "N") { handled(); return nextTodo(-1); }
+  if (k === "?") { handled(); return $("#helpDlg").showModal(); }
+  if (k === "E") { handled(); return openExport(); }
+  if (k === "s") { handled(); return quickSave(); }
+  if (k === "K" && !ST.embedded) { handled(); return openKeys(); }
+  if (k === "A") { handled(); return acceptAllStyle(); }
+  if (k === "M") { handled(); return mergeAllSure(); }
+  if (k === "m") { handled(); return others(ST.cur).length ? mergeInto(ST.cur, others(ST.cur)) : toast("No duplicates of this entry"); }
+  if (k === "D") { handled(); return notDuplicates(); }
+  if (k === "v") { handled(); return findVersions(ST.cur); }
+  if (k === "V") { handled(); return findAllVersions(); }
+  if (k === "l") { handled(); return linkDups(); }
+  if (k === "c") { handled(); return recheck(ST.cur); }
+  if (k === "x") { handled(); return decide(st.decision === "drop" ? "pending" : "drop", false); }
+  if (st.mergedInto != null) return;
+  if (k === "r") { handled(); return decide(st.decision === "original" ? "pending" : "original"); }
+  if (!r || r.error || !st.rows) return;
+  const openQ = r.questions.find(q => !q.auto) || r.questions[0];
+  if (k === "q" && openQ) { handled(); ST.qfocus = true; return markRow(); }
+  if (k === "Escape") { ST.qfocus = false; return markRow(); }
+  if (/^[0-9]$/.test(k)){
+    handled();
+    if (ST.qfocus && openQ) return k !== "0" && answer(openQ.id, +k - 1);
+    return take(+k);
+  }
+  if (k === "ArrowDown" || k === "ArrowUp") {
+    handled(); ST.qfocus = false;
+    const shown = [...document.querySelectorAll("tr[data-i]")].map(tr => +tr.dataset.i);
+    const p = shown.indexOf(ST.row), q = Math.max(0, Math.min(shown.length-1, (p<0?0:p) + (k==="ArrowDown"?1:-1)));
+    ST.row = shown[q]; return markRow();
+  }
+  if (k === "e" || k === "Enter") { handled(); return editField(); }
+  if (k === "d" || k === "Delete") { handled(); return dropField(); }
+  if (k === "u") { handled(); return undoField(); }
+  if (k === "a") { handled(); return decide("final"); }
+  if (k === "b") { handled(); const d = $("#bibDetails"); if (d) d.open = !d.open; }
+});
+boot();
+</script>
+</body>
+</html>

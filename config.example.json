@@ -1,0 +1,8 @@
+{
+  "mailto": "you@example.org",
+  "hide_urls": ["your-site\\.example\\.org"],
+  "housestyle": null,
+  "style": "alphaurl",
+  "port": 8765,
+  "in_place": false
+}

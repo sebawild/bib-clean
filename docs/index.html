@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bibclean: clean up the bibliography, not just the .bib</title>
+<meta name="description" content="bibclean checks every entry of a BibTeX file against dblp, Crossref, DataCite, OpenAlex, Semantic Scholar and arXiv, and lets you review the corrections entry by entry. Made for theoretical computer science.">
+<meta property="og:title" content="bibclean">
+<meta property="og:description" content="Clean up the bibliography, not just the .bib.">
+<meta property="og:image" content="https://www.wild-inter.net/bib-clean/img/review.png">
+<meta property="og:url" content="https://www.wild-inter.net/bib-clean/">
+<link rel="canonical" href="https://www.wild-inter.net/bib-clean/">
+<script data-goatcounter="https://wild-inter-net.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<style>
+@font-face{font-family:texgyrepagella;src:url(fonts/texgyrepagella-regular-webfont.woff2) format("woff2");font-weight:normal;font-style:normal;font-display:swap}
+@font-face{font-family:texgyrepagella;src:url(fonts/texgyrepagella-italic-webfont.woff2) format("woff2");font-weight:normal;font-style:italic;font-display:swap}
+@font-face{font-family:texgyrepagella;src:url(fonts/texgyrepagella-bold-webfont.woff2) format("woff2");font-weight:bold;font-style:normal;font-display:swap}
+@font-face{font-family:epigrafica;src:url(fonts/epigrafica-ortha-webfont.woff2) format("woff2");font-weight:normal;font-style:normal;font-display:swap}
+@font-face{font-family:epigrafica;src:url(fonts/epigrafica-entona-webfont.woff2) format("woff2");font-weight:bold;font-style:normal;font-display:swap}
+:root{
+  --bg:#F5EBD9; --panel:#faf6ed; --ink:#46433A; --ink-strong:#38362e; --ink-soft:#6b675c; --ink-faint:#8c8674;
+  --accent:#902015; --link:#821d13; --rule:#b9a793; --rule-soft:#d4c5b4;
+  --body:texgyrepagella,Palatino,"Palatino Linotype","URW Palladio L",serif;
+  --head:epigrafica,Optima,"URW Classico",sans-serif;
+  --mono:"Ubuntu Mono","DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.5 var(--body);font-kerning:normal;-webkit-text-size-adjust:100%}
+.wrapper{max-width:860px;margin:0 auto;padding:0 30px}
+h1,h2,h3{font-family:var(--head);color:var(--accent);font-weight:bold;letter-spacing:.05em;margin:0 0 15px}
+p,ul,ol,pre,figure,table{margin:0 0 15px}
+ul,ol{padding-left:30px}
+a{color:var(--link);text-decoration:none}
+a:hover{color:var(--ink);text-shadow:0 0 5px #d0493b}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+code,kbd,pre{font-family:var(--mono);font-size:.84em}
+kbd{border:1px solid var(--rule);border-bottom-width:2px;border-radius:3px;padding:0 .3em;background:#fcf9f3;color:var(--ink-soft)}
+pre{background:var(--panel);border:1px solid var(--rule-soft);border-radius:5px;padding:12px 16px;overflow:auto;line-height:1.45}
+
+header.site{border-top:5px solid var(--ink-strong);border-bottom:1px solid var(--rule-soft);font-family:var(--head);letter-spacing:1.5px}
+header.site .wrapper{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:56px;flex-wrap:wrap}
+header.site .name{font:bold 26px var(--mono);letter-spacing:.02em;color:var(--accent)}
+header.site nav a{color:var(--ink);margin-left:20px;font-size:17px}
+header.site nav a:first-child{margin-left:0}
+
+.hero{padding:54px 0 26px}
+.hero h1{font-size:2.15rem;line-height:1.2;max-width:26ch}
+.hero .lede{font-size:1.16rem;max-width:36em}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0 6px}
+.btn{font-family:var(--head);letter-spacing:.04em;padding:.42em 1.1em;border-radius:4px;border:1px solid var(--rule);background:#ecddc5;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:#6d180f;color:#fff}
+.btn:hover{text-shadow:none;border-color:#9c866d;color:var(--ink)} .btn.primary:hover{color:#fff;background:#7c1b11}
+
+figure.shot{margin:26px 0 8px;padding:0}
+figure.shot img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:6px;box-shadow:0 2px 14px #46433a26}
+figcaption{font-size:.875em;color:var(--ink-soft);margin-top:8px}
+
+section{padding:26px 0;border-top:1px solid var(--rule-soft)}
+section h2{font-size:1.45rem}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.three h3{font-size:1.05rem;margin-bottom:8px}
+.three p{font-size:.95em;margin:0}
+ol.steps{counter-reset:s;list-style:none;padding:0}
+ol.steps li{counter-increment:s;position:relative;padding-left:2.3em;margin-bottom:10px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:.08em;width:1.55em;height:1.55em;border-radius:50%;
+  background:var(--accent);color:#fff;font:bold .82em/1.55em var(--head);text-align:center}
+.tags span{display:inline-block;font:.7em var(--head);letter-spacing:.03em;border-radius:3px;padding:.05em .5em;color:#fff;margin-right:.2em;vertical-align:.1em}
+.t-style{background:#2a6a63}.t-added{background:#4a7c3f}.t-changed{background:#cc2f22}.t-disputed{background:#b07d18}
+
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.86em;line-height:1.35}
+th{font-family:var(--head);font-weight:bold;letter-spacing:.03em;text-align:left;color:var(--ink-strong);border-bottom:2px solid var(--ink)}
+th,td{padding:7px 10px 7px 0;vertical-align:top}
+td{border-bottom:1px solid var(--rule-soft)}
+tr.us td{background:var(--panel);border-bottom:2px solid var(--ink)} tr.us td:first-child{padding-left:8px;font-weight:bold;color:var(--accent)}
+td.small{color:var(--ink-soft)}
+.note{font-size:.875em;color:var(--ink-soft)}
+
+footer{border-top:1px solid var(--rule-soft);padding:22px 0 40px;font-size:.875em;color:var(--ink-soft)}
+@media (max-width:700px){
+  body{font-size:17px} .wrapper{padding:0 16px} .three{grid-template-columns:1fr;gap:16px}
+  .hero{padding-top:32px} .hero h1{font-size:1.7rem}
+}
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrapper">
+    <span class="name">bibclean</span>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a><a href="#tcs">For TCS</a><a href="#compare">Compared</a><a href="#get">Get it</a>
+      <a href="https://github.com/sebawild/bib-clean">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrapper">
+  <div class="hero">
+    <h1>Clean up the bibliography, not just the .bib</h1>
+    <p class="lede">bibclean checks every entry of your BibTeX file against dblp, Crossref, DataCite, OpenAlex,
+      Semantic Scholar and arXiv. It proposes a corrected entry, shows the evidence behind every field,
+      and changes nothing until you say so.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/sebawild/bib-clean">Get it on GitHub</a>
+      <a class="btn" href="https://github.com/sebawild/bib-clean#readme">Read the manual</a>
+    </div>
+    <figure class="shot">
+      <img src="img/review.png" width="1920" height="1200"
+           alt="The bibclean review screen: a list of entries on the left; for the selected entry a table with the field, the proposed value, the value in your file with a word-level diff, and a strip showing which sources back it.">
+      <figcaption>One entry under review. Each row is a field: the value as it will be, your file's value with
+        the difference marked, and the sources that vote for it. An abbreviated first name is expanded, the venue
+        gets its short name, the series is added, and the arXiv copy of the same paper further down the list is
+        flagged as a duplicate.</figcaption>
+    </figure>
+  </div>
+
+  <section>
+    <div class="three">
+      <div><h3>The content is the point</h3>
+        <p>Wrong years, mangled author lists, missing DOIs and pages, arXiv entries of papers published long ago,
+          the same paper under two keys. Formatting is fixed along the way.</p></div>
+      <div><h3>You stay in control</h3>
+        <p>Sources vote, and your file is one of the voters. A change needs clear evidence; when the sources
+          disagree, your value stays. One key accepts, overrides or edits.</p></div>
+      <div><h3>It knows how TCS publishes</h3>
+        <p>dblp counts most. Conference paper and journal version are linked, not merged. A preprint is replaced
+          only when the link to the published paper is formal.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><strong>Open a file</strong>, join a second one, or start empty and add papers by DOI, arXiv id, dblp or
+        publisher link, or title.</li>
+      <li><strong>Every entry is looked up.</strong> Per field, the sources vote with weights
+        (dblp 3, DOI registries 2, arXiv 1.5, your file 1). The outcome is tagged:
+        <span class="tags"><span class="t-style">style</span><span class="t-added">added</span><span class="t-changed">changed</span><span class="t-disputed">disputed</span></span>
+        A value is only replaced when the others outweigh yours two to one.</li>
+      <li><strong>You review</strong> what needs a look: <kbd>a</kbd> accepts, <kbd>r</kbd> keeps your original,
+        <kbd>1</kbd>…<kbd>9</kbd> takes a field from one source, <kbd>e</kbd> edits. Open questions (which of two
+        published versions? is this arXiv paper the same?) are asked, never guessed. Duplicates are merged with
+        <kbd>m</kbd>. Citekeys are never renamed unless you ask; when you do, you get a sed script for your
+        <code>.tex</code> files.</li>
+      <li><strong>Save</strong> with <kbd>s</kbd>, as often as you like: what you decided is written, the rest
+        stays as it was, and a backup of the original file is kept. The result is run through real
+        <code>bibtex</code> first. Your decisions are remembered in a small JSON file, so a review survives a
+        restart and an entry you settled is not flagged again.</li>
+    </ol>
+  </section>
+
+  <section id="tcs">
+    <h2>Made for theoretical computer science</h2>
+    <p>In TCS a paper usually appears at a conference first and in a journal later, and both versions deserve
+      the citation. bibclean records which entries belong together
+      (<code>conferencepaper</code> / <code>fullpaper</code> fields) and looks for the counterpart: in what
+      the publisher's page or the arXiv comment says, and among the papers by the same authors on dblp.</p>
+    <figure class="shot">
+      <img src="img/versions.png" width="1464" height="455"
+           alt="The versions box for a journal article: a quoted sentence from the publisher page saying that a preliminary version appeared at ESA 2020, and below it the matching conference paper with the evidence 'stated' and a button 'Add it and link'.">
+      <figcaption>The journal's page says where the preliminary version appeared; the matching conference paper is
+        one click away.</figcaption>
+    </figure>
+    <ul>
+      <li>Venue names by dblp stream: <em>ESA</em> rather than “26th Annual European Symposium on Algorithms (ESA 2018)”.</li>
+      <li>LIPIcs and LNCS volumes as series and volume; article numbers such as <code>63:1--63:16</code> kept as pages.</li>
+      <li>Citekeys from all authors (<code>MunroWild2018</code>), since alphabetical author order makes nobody the first author.</li>
+      <li>A final BibTeX run without warnings, as proceedings publishers ask for.</li>
+    </ul>
+  </section>
+
+  <section id="compare">
+    <h2>How it compares</h2>
+    <p>Most BibTeX tools do one of three jobs. bibclean does a fourth.</p>
+    <div class="tablewrap">
+    <table>
+      <thead><tr><th></th><th>What it does</th><th>Looks things up</th><th>You decide per field</th><th>Versions of a paper</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Formatters</strong><br><span class="small">bibtex-tidy, BibTool</span></td>
+          <td>consistent layout, field order, sorting</td><td>no</td><td>–</td><td>–</td></tr>
+        <tr><td><strong>Batch fixers</strong><br><span class="small">betterbib, bibtex-autocomplete, rebiber, FixBib, bibtex-updater</span></td>
+          <td>look entries up and rewrite the file in one run</td><td>yes</td><td>no: thresholds, flags, a report</td>
+          <td>preprint → published, by title match</td></tr>
+        <tr><td><strong>Verifiers</strong><br><span class="small">BibTeX Verifier, RefChecker, …</span></td>
+          <td>report references that do not exist or do not match</td><td>yes</td><td>report only, or apply a suggested fix</td><td>–</td></tr>
+        <tr class="us"><td>bibclean</td>
+          <td>proposes a corrected entry from sources that vote, with the evidence per field</td><td>yes</td>
+          <td>yes, one key per field or entry</td>
+          <td>preprint → published only on a formal link; conference ↔ journal linked</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">From the tools' documentation, December 2026. For a formatting pass in CI, a formatter is the
+      right tool; for a thousand entries nobody will read one by one, a batch fixer; for spotting invented
+      references in a submission, a verifier. bibclean is for the bibliography you put your name on, and it is
+      interactive by design.</p>
+  </section>
+
+  <section id="get">
+    <h2>Get it</h2>
+    <p>Python 3.9 or newer, standard library only. It runs locally; nothing leaves your machine except the lookups.</p>
+<pre>git clone https://github.com/sebawild/bib-clean
+./bib-clean/bibclean.py refs.bib             # review in the browser
+./bib-clean/bibclean.py refs.bib more.bib    # with a second file joined in
+./bib-clean/bibclean.py add 10.4230/LIPIcs.ESA.2018.63 --to refs.bib</pre>
+    <p>Previews use <code>bibtex</code> with the style you configure (default <code>alphaurl</code>). Everything
+      else is in the <a href="https://github.com/sebawild/bib-clean#readme">README</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrapper">
+    bibclean is written by <a href="https://www.wild-inter.net">Sebastian Wild</a>, Algorithms Group, Universität Marburg.
+    Free software under the <a href="https://github.com/sebawild/bib-clean/blob/main/LICENSE">MIT license</a>.
+    Metadata comes from <a href="https://dblp.org">dblp</a>, <a href="https://www.crossref.org">Crossref</a>,
+    <a href="https://datacite.org">DataCite</a>, <a href="https://openalex.org">OpenAlex</a>,
+    <a href="https://www.semanticscholar.org">Semantic Scholar</a> and <a href="https://arxiv.org">arXiv</a>.
+  </div>
+</footer>
+</body>
+</html>

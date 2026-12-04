@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bibclean"
+version = "0.2"
+description = "Clean, extend and merge .bib files, entry by entry, with a diff UI"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Sebastian Wild"}]
+dependencies = []
+
+[project.urls]
+Homepage = "https://www.wild-inter.net/bib-clean/"
+Repository = "https://github.com/sebawild/bib-clean"
+
+[project.optional-dependencies]
+pages = ["curl_cffi"]      # browser-like requests for publisher pages
+
+[project.scripts]
+bibclean = "bibclean.cli:main"
+
+[tool.setuptools]
+packages = ["bibclean"]
+
+[tool.setuptools.package-data]
+bibclean = ["ui.html", "housestyle.json"]

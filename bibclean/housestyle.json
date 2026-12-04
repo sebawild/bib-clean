@@ -1,0 +1,442 @@
+{
+ "_readme": [
+  "House style for bibclean. Edit freely; read at startup.",
+  "conferences / journals: keys are dblp stream ids (https://dblp.org/streams/<key>). For streams not listed, dblp's own stream title is used.",
+  "Conference names should end in '(ACRONYM)'; the acronym is used to recognize the venue in strings like 'LIPIcs, Volume 112, ESA 2018'.",
+  "aliases: further strings that should resolve to the venue (compared case- and punctuation-insensitively).",
+  "format.booktitle: how a conference venue is written; {name} and {year} are substituted.",
+  "series: canonical series name -> strings that mean it.",
+  "publishers: canonical publisher -> lower-case prefixes that mean it.",
+  "surnames: multi-word surnames. Names ending in one of these are written 'Surname, Given' so BibTeX splits them correctly; the citekey uses the whole surname."
+ ],
+ "format": {
+  "booktitle": "{name} {year}",
+  "journal": "{name}"
+ },
+ "conferences": {
+  "conf/alenex": {
+   "name": "Symposium on Algorithm Engineering and Experiments (ALENEX)"
+  },
+  "conf/analco": {
+   "name": "Meeting on Analytic Algorithmics and Combinatorics (ANALCO)"
+  },
+  "conf/aofa": {
+   "name": "International Conference on Probabilistic, Combinatorial and Asymptotic Methods for the Analysis of Algorithms (AofA)"
+  },
+  "conf/approx": {
+   "name": "International Workshop on Approximation, Randomization, and Combinatorial Optimization. Algorithms and Techniques (APPROX)",
+   "aliases": [
+    "APPROX/RANDOM",
+    "APPROX-RANDOM"
+   ]
+  },
+  "conf/btw": {
+   "name": "Conference on Database Systems for Business, Technology and Web (BTW)"
+  },
+  "conf/cccg": {
+   "name": "Canadian Conference on Computational Geometry (CCCG)"
+  },
+  "conf/ciac": {
+   "name": "International Conference on Algorithms and Complexity (CIAC)"
+  },
+  "conf/cikm": {
+   "name": "International Conference on Information and Knowledge Management (CIKM)"
+  },
+  "conf/cocoon": {
+   "name": "International Computing and Combinatorics Conference (COCOON)"
+  },
+  "conf/cpm": {
+   "name": "Annual Symposium on Combinatorial Pattern Matching (CPM)"
+  },
+  "conf/csl": {
+   "name": "Annual Conference for Computer Science Logic (CSL)"
+  },
+  "conf/dcc": {
+   "name": "Data Compression Conference (DCC)"
+  },
+  "conf/dlt": {
+   "name": "International Conference on Developments in Language Theory (DLT)",
+   "aliases": [
+    "Developments in Language Theory"
+   ]
+  },
+  "conf/ec": {
+   "name": "ACM Conference on Electronic Commerce"
+  },
+  "conf/esa": {
+   "name": "European Symposium on Algorithms (ESA)"
+  },
+  "conf/focs": {
+   "name": "Symposium on Foundations of Computer Science (FOCS)"
+  },
+  "conf/fsttcs": {
+   "name": "Foundations of Software Technology and Theoretical Computer Science (FSTTCS)"
+  },
+  "conf/fun": {
+   "name": "International Conference on Fun with Algorithms (FUN)"
+  },
+  "conf/icalp": {
+   "name": "International Colloquium on Automata, Languages and Programming (ICALP)"
+  },
+  "conf/icde": {
+   "name": "IEEE International Conference on Data Engineering (ICDE)"
+  },
+  "conf/icml": {
+   "name": "International Conference on Machine Learning (ICML)"
+  },
+  "conf/ipco": {
+   "name": "Conference on Integer Programming and Combinatorial Optimization (IPCO)"
+  },
+  "conf/isaac": {
+   "name": "International Symposium on Algorithms and Computation (ISAAC)"
+  },
+  "conf/isit": {
+   "name": "IEEE International Symposium on Information Theory (ISIT)"
+  },
+  "conf/itcs": {
+   "name": "Innovations in Theoretical Computer Science Conference (ITCS)"
+  },
+  "conf/iwoca": {
+   "name": "International Workshop on Combinatorial Algorithms (IWOCA)"
+  },
+  "conf/kdd": {
+   "name": "ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)"
+  },
+  "conf/latin": {
+   "name": "Latin American Theoretical Informatics Symposium (LATIN)"
+  },
+  "conf/lics": {
+   "name": "ACM/IEEE Symposium on Logic in Computer Science (LICS)"
+  },
+  "conf/mfcs": {
+   "name": "International Symposium on Mathematical Foundations of Computer Science (MFCS)"
+  },
+  "conf/nips": {
+   "name": "Conference on Neural Information Processing Systems (NeurIPS)",
+   "aliases": [
+    "NIPS",
+    "Advances in Neural Information Processing Systems"
+   ]
+  },
+  "conf/podc": {
+   "name": "ACM Symposium on Principles of Distributed Computing (PODC)"
+  },
+  "conf/pods": {
+   "name": "ACM SIGACT-SIGMOD-SIGART Symposium on Principles of Database Systems (PODS)"
+  },
+  "conf/recomb": {
+   "name": "Annual International Conference on Research in Computational Molecular Biology (RECOMB)"
+  },
+  "conf/sigmod": {
+   "name": "ACM SIGMOD Conference (SIGMOD)"
+  },
+  "conf/sirocco": {
+   "name": "Colloquium on Structural Information & Communication Complexity (SIROCCO)"
+  },
+  "conf/soda": {
+   "name": "ACM-SIAM Symposium on Discrete Algorithms (SODA)"
+  },
+  "conf/sosa": {
+   "name": "Symposium on Simplicity in Algorithms (SOSA)"
+  },
+  "conf/spaa": {
+   "name": "ACM Symposium on Parallelism in Algorithms and Architectures (SPAA)"
+  },
+  "conf/spire": {
+   "name": "Symposium on String Processing and Information Retrieval (SPIRE)"
+  },
+  "conf/stacs": {
+   "name": "Symposium on Theoretical Aspects of Computer Science (STACS)"
+  },
+  "conf/stoc": {
+   "name": "Symposium on Theory of Computing (STOC)"
+  },
+  "conf/swat": {
+   "name": "Scandinavian Symposium on Algorithm Theory (SWAT)"
+  },
+  "conf/vldb": {
+   "name": "Very Large Data Bases Conference (VLDB)"
+  },
+  "conf/wabi": {
+   "name": "Workshop on Algorithms in Bioinformatics (WABI)"
+  },
+  "conf/wads": {
+   "name": "Algorithms and Data Structures Symposium (WADS)"
+  },
+  "conf/wea": {
+   "name": "Symposium on Experimental and Efficient Algorithms (SEA)",
+   "aliases": [
+    "WEA",
+    "Workshop on Experimental Algorithms",
+    "International Symposium on Experimental Algorithms"
+   ]
+  },
+  "conf/wg": {
+   "name": "International Workshop on Graph-Theoretic Concepts in Computer Science (WG)"
+  },
+  "conf/www": {
+   "name": "The Web Conference (WWW)",
+   "aliases": [
+    "World Wide Web"
+   ]
+  }
+ },
+ "journals": {
+  "journals/algorithmica": {
+   "name": "Algorithmica"
+  },
+  "journals/bioinformatics": {
+   "name": "Bioinformatics",
+   "aliases": [
+    "Bioinform."
+   ]
+  },
+  "journals/combinatorics": {
+   "name": "The Electronic Journal of Combinatorics",
+   "aliases": [
+    "Electron. J. Comb."
+   ]
+  },
+  "journals/corr": {
+   "name": "CoRR",
+   "aliases": [
+    "Computing Research Repository",
+    "arXiv"
+   ]
+  },
+  "journals/cpc": {
+   "name": "Combinatorics, Probability & Computing",
+   "aliases": [
+    "Comb. Probab. Comput."
+   ]
+  },
+  "journals/csur": {
+   "name": "ACM Computing Surveys",
+   "aliases": [
+    "ACM Comput. Surv."
+   ]
+  },
+  "journals/dam": {
+   "name": "Discrete Applied Mathematics",
+   "aliases": [
+    "Discret. Appl. Math."
+   ]
+  },
+  "journals/dmtcs": {
+   "name": "Discrete Mathematics & Theoretical Computer Science (DMTCS)",
+   "aliases": [
+    "Discret. Math. Theor. Comput. Sci."
+   ]
+  },
+  "journals/ejc": {
+   "name": "European Journal of Combinatorics",
+   "aliases": [
+    "Eur. J. Comb."
+   ]
+  },
+  "journals/fuin": {
+   "name": "Fundamenta Informaticae",
+   "aliases": [
+    "Fundam. Informaticae"
+   ]
+  },
+  "journals/ipl": {
+   "name": "Information Processing Letters",
+   "aliases": [
+    "Inf. Process. Lett."
+   ]
+  },
+  "journals/it": {
+   "name": "it -- Information Technology",
+   "aliases": [
+    "it Inf. Technol.",
+    "it - Information Technology"
+   ]
+  },
+  "journals/ita": {
+   "name": "RAIRO - Theoretical Informatics and Applications",
+   "aliases": [
+    "RAIRO Theor. Informatics Appl."
+   ]
+  },
+  "journals/jacm": {
+   "name": "Journal of the ACM",
+   "aliases": [
+    "J. ACM"
+   ]
+  },
+  "journals/jal": {
+   "name": "Journal of Algorithms",
+   "aliases": [
+    "J. Algorithms"
+   ]
+  },
+  "journals/jbcb": {
+   "name": "Journal of Bioinformatics and Computational Biology",
+   "aliases": [
+    "J. Bioinform. Comput. Biol."
+   ]
+  },
+  "journals/jcb": {
+   "name": "Journal of Computational Biology",
+   "aliases": [
+    "J. Comput. Biol."
+   ]
+  },
+  "journals/jcss": {
+   "name": "Journal of Computer and System Sciences",
+   "aliases": [
+    "J. Comput. Syst. Sci."
+   ]
+  },
+  "journals/jea": {
+   "name": "ACM Journal of Experimental Algorithmics",
+   "aliases": [
+    "ACM J. Exp. Algorithmics"
+   ]
+  },
+  "journals/mp": {
+   "name": "Mathematical Programming",
+   "aliases": [
+    "Math. Program."
+   ]
+  },
+  "journals/rsa": {
+   "name": "Random Structures and Algorithms",
+   "aliases": [
+    "Random Struct. Algorithms"
+   ]
+  },
+  "journals/siamcomp": {
+   "name": "SIAM Journal on Computing",
+   "aliases": [
+    "SIAM J. Comput."
+   ]
+  },
+  "journals/talg": {
+   "name": "ACM Transactions on Algorithms",
+   "aliases": [
+    "ACM Trans. Algorithms"
+   ]
+  },
+  "journals/tcs": {
+   "name": "Theoretical Computer Science",
+   "aliases": [
+    "Theor. Comput. Sci."
+   ]
+  },
+  "journals/theoretics": {
+   "name": "TheoretiCS"
+  },
+  "journals/tit": {
+   "name": "IEEE Transactions on Information Theory",
+   "aliases": [
+    "IEEE Trans. Inf. Theory"
+   ]
+  },
+  "journals/tocs": {
+   "name": "ACM Transactions on Computer Systems",
+   "aliases": [
+    "ACM Trans. Comput. Syst."
+   ]
+  },
+  "journals/toct": {
+   "name": "ACM Transactions on Computation Theory",
+   "aliases": [
+    "ACM Trans. Comput. Theory"
+   ]
+  },
+  "journals/tods": {
+   "name": "ACM Transactions on Database Systems",
+   "aliases": [
+    "ACM Trans. Database Syst."
+   ]
+  },
+  "journals/vldb": {
+   "name": "The VLDB Journal",
+   "aliases": [
+    "VLDB J."
+   ]
+  }
+ },
+ "series": {
+  "LIPIcs": [
+   "Leibniz International Proceedings in Informatics",
+   "LIPIcs"
+  ],
+  "LNCS": [
+   "Lecture Notes in Computer Science",
+   "LNCS"
+  ],
+  "OASIcs": [
+   "OpenAccess Series in Informatics",
+   "OASIcs"
+  ],
+  "LNI": [
+   "Lecture Notes in Informatics",
+   "LNI",
+   "GI-Edition"
+  ]
+ },
+ "publishers": {
+  "Schloss Dagstuhl -- Leibniz-Zentrum f{\\\"u}r Informatik": [
+   "schloss dagstuhl",
+   "dagstuhl"
+  ],
+  "SIAM": [
+   "siam",
+   "society for industrial and applied mathematics"
+  ],
+  "ACM": [
+   "acm",
+   "association for computing machinery"
+  ],
+  "IEEE": [
+   "ieee",
+   "institute of electrical and electronics engineers"
+  ],
+  "Springer": [
+   "springer",
+   "springer science and business media",
+   "springer berlin heidelberg",
+   "springer international publishing",
+   "springer nature"
+  ],
+  "Elsevier": [
+   "elsevier",
+   "elsevier bv"
+  ],
+  "Cambridge University Press": [
+   "cambridge university press"
+  ],
+  "Oxford University Press": [
+   "oxford university press"
+  ],
+  "Addison-Wesley": [
+   "addison wesley",
+   "addison-wesley professional"
+  ],
+  "W. H. Freeman": [
+   "wh freeman",
+   "w h freeman",
+   "freeman"
+  ],
+  "World Scientific": [
+   "world scientific",
+   "world scientific pub co pte lt"
+  ],
+  "De Gruyter": [
+   "de gruyter",
+   "walter de gruyter gmbh"
+  ],
+  "Springer Vieweg": [
+   "springer vieweg"
+  ]
+ },
+ "surnames": [
+  "Ismaili Alaoui",
+  "Seelbach Benkner",
+  "Shirazi Mofrad",
+  "Cawley Gelling"
+ ]
+}
